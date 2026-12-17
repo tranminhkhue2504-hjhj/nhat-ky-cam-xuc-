@@ -88,6 +88,14 @@
       stroke: #1C1917;
       stroke-width: 2.6;
     }
+    .flower-petal.locked-petal {
+      cursor: pointer;
+      opacity: 0.88;
+    }
+    .grid-cell.locked-cell {
+      cursor: not-allowed;
+      opacity: 0.68;
+    }
     .petal-label {
       pointer-events: none;
       user-select: none;
@@ -216,6 +224,10 @@
           <i data-lucide="more-horizontal" class="w-4 h-4"></i>
         </button>
         <div id="menuDropdown" class="hidden absolute right-0 mt-2 w-60 bg-white rounded-2xl border border-[#E8DBD4] shadow-xl py-1.5 z-40">
+          <button id="btnToggleDayLock" class="w-full px-3.5 py-2 text-left text-sm text-stone-700 hover:bg-stone-50 flex items-center gap-2.5">
+            <i data-lucide="lock" class="w-4 h-4 text-amber-600"></i>
+            <span id="btnToggleDayLockLabel">Mở khóa sửa ngày khác</span>
+          </button>
           <button id="btnManageMoods" class="w-full px-3.5 py-2 text-left text-sm text-stone-700 hover:bg-stone-50 flex items-center gap-2.5">
             <i data-lucide="palette" class="w-4 h-4 text-rose-500"></i>
             <span>Tùy chỉnh màu & cảm xúc</span>
@@ -258,6 +270,9 @@
         <button id="todayBtn" class="ml-1 px-3 py-1.5 rounded-xl bg-white border border-[#E8DBD4] hover:bg-stone-50 text-xs font-medium text-stone-700 transition">
           Hôm nay
         </button>
+        <span id="dayLockBadge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-amber-50 border border-amber-200 text-amber-800 whitespace-nowrap" title="Bấm nút ⋯ để đổi chế độ khóa">
+          🔒 Chỉ sửa hôm nay
+        </span>
       </div>
 
       <div id="sampleHintBar" class="hidden items-center gap-2 bg-white/95 border border-rose-200 text-rose-900 px-3 py-1.5 rounded-xl text-xs shadow-sm">
@@ -421,6 +436,10 @@
             <span id="selectedDateBadge" class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-stone-100 text-stone-600 whitespace-nowrap">0 cảm xúc</span>
           </div>
 
+          <div id="calendarLockNotice" class="hidden mb-3 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium flex items-center gap-2">
+            <span>🔒</span>
+            <span>Ngày này đã khóa — bạn chỉ xem lại được thôi, chỉ chỉnh sửa được cảm xúc của hôm nay.</span>
+          </div>
           <form id="entryForm" class="space-y-4">
             <div>
               <div class="flex items-center justify-between mb-2">
@@ -616,6 +635,7 @@
         selectedMood: DEFAULT_MOODS[0].id,
         activeBrush: DEFAULT_MOODS[0].id, // default holding first pretty pink pen!
         petalStyle: 'stripe', // 'stripe' (vạch kẻ sọc sắc nét) | 'blend' (chuyển màu mượt)
+        lockPastFuture: true, // mặc định chỉ cho phép chỉnh sửa cảm xúc trong ngày hôm nay
         selectedTags: [],
         editingEntryId: null,
         timelineSearch: '',
@@ -677,6 +697,7 @@
           } else if (parsed && typeof parsed === 'object') {
             if (Array.isArray(parsed.moods) && parsed.moods.length > 0) state.moods = parsed.moods;
             if (Array.isArray(parsed.entries)) state.entries = parsed.entries;
+            if (typeof parsed.lockPastFuture === 'boolean') state.lockPastFuture = parsed.lockPastFuture;
           }
           if (!state.moods.some(m => m.id === state.selectedMood)) state.selectedMood = state.moods[0].id;
           if (state.activeBrush && state.activeBrush !== 'eraser' && !state.moods.some(m => m.id === state.activeBrush)) {
@@ -689,7 +710,7 @@
 
       function saveToStorage() {
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify({ moods: state.moods, entries: state.entries }));
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ moods: state.moods, entries: state.entries, lockPastFuture: state.lockPastFuture }));
         } catch (err) {
           console.warn('Không thể lưu dữ liệu:', err);
         }
@@ -744,8 +765,20 @@
         return getMoodById(bestId);
       }
 
+      function isDateEditable(dateKey) {
+        return !state.lockPastFuture || dateKey === TODAY_KEY;
+      }
+
+      function notifyLockedDay() {
+        showToast('Chỉ chỉnh sửa được cảm xúc của hôm nay (' + formatDateVi(TODAY_KEY) + ') 🔒', 'info');
+      }
+
       function paintSingleDayWithBrush(dateKey) {
         state.selectedDate = dateKey;
+        if (!isDateEditable(dateKey)) {
+          notifyLockedDay();
+          return;
+        }
         if (state.activeBrush === 'eraser') {
           state.entries = state.entries.filter(e => e.date !== dateKey);
           saveToStorage();
@@ -778,6 +811,7 @@
       }
 
       function toggleGridCell(dateKey, moodId, forceAction = null) {
+        if (!isDateEditable(dateKey)) return;
         const exists = hasMoodOnDate(dateKey, moodId);
         const shouldAdd = forceAction ? (forceAction === 'add') : !exists;
         if (shouldAdd && !exists) {
@@ -1190,7 +1224,7 @@
 
           markup += `
             <g>
-              <path class="flower-petal ${isSelected ? 'selected-petal' : ''}"
+              <path class="flower-petal ${isSelected ? 'selected-petal' : ''} ${!isDateEditable(dateKey) ? 'locked-petal' : ''}"
                 data-petal-date="${dateKey}"
                 d="${dPath}"
                 fill="${fillColor}"
@@ -1242,18 +1276,34 @@
                 <span class="w-2 h-2 rounded-full" style="background:${m.color}"></span>
                 <span>${m.emoji} ${escapeHtml(m.label)}</span>
                 ${e.note ? `<span class="text-stone-600 font-normal">• ${escapeHtml(e.note)}</span>` : ''}
-                <button type="button" data-flower-del="${e.id}" class="ml-0.5 hover:text-rose-600 font-bold leading-none" title="Xóa">&times;</button>
+                ${isDateEditable(state.selectedDate) ? `<button type="button" data-flower-del="${e.id}" class="ml-0.5 hover:text-rose-600 font-bold leading-none" title="Xóa">&times;</button>` : ''}
               </span>
             `;
           }).join('');
 
           chipsEl.querySelectorAll('[data-flower-del]').forEach(btn => {
             btn.addEventListener('click', () => {
+              if (!isDateEditable(state.selectedDate)) { notifyLockedDay(); return; }
               state.entries = state.entries.filter(x => x.id !== btn.dataset.flowerDel);
               saveToStorage();
               renderFlowerSpread();
             });
           });
+        }
+
+        const noteInput = document.getElementById('flowerNoteInput');
+        const noteSubmit = document.querySelector('#flowerQuickNoteForm button[type="submit"]');
+        const editable = isDateEditable(state.selectedDate);
+        if (noteInput) {
+          noteInput.disabled = !editable;
+          noteInput.placeholder = editable
+            ? 'Ghi nhanh lý do tâm trạng ngày này...'
+            : 'Đã khóa — chỉ ghi chú được cho hôm nay 🔒';
+        }
+        if (noteSubmit) {
+          noteSubmit.disabled = !editable;
+          noteSubmit.classList.toggle('opacity-40', !editable);
+          noteSubmit.classList.toggle('cursor-not-allowed', !editable);
         }
       }
 
@@ -1294,7 +1344,7 @@
             const active = hasMoodOnDate(dateKey, mood.id);
             if (active) rowCount++;
             const isToday = dateKey === TODAY_KEY;
-            cellsHtml += `<td class="grid-cell ${active ? 'painted' : ''} ${isToday && !active ? 'today-col' : ''}" data-date="${dateKey}" data-mood="${mood.id}" style="${active ? 'background-color:' + mood.color + ';' : ''}" title="${d}/${month + 1} • ${mood.label}"></td>`;
+            cellsHtml += `<td class="grid-cell ${active ? 'painted' : ''} ${isToday && !active ? 'today-col' : ''} ${!isDateEditable(dateKey) ? 'locked-cell' : ''}" data-date="${dateKey}" data-mood="${mood.id}" style="${active ? 'background-color:' + mood.color + ';' : ''}" title="${d}/${month + 1} • ${mood.label}${!isDateEditable(dateKey) ? ' (Đã khóa)' : ''}"></td>`;
           }
           return `
             <tr>
@@ -1323,6 +1373,10 @@
             const dateKey = cell.dataset.date;
             const rowMood = cell.dataset.mood;
             state.selectedDate = dateKey;
+            if (!isDateEditable(dateKey)) {
+              notifyLockedDay();
+              return;
+            }
             const targetMood = (state.activeBrush && state.activeBrush !== 'eraser') ? state.activeBrush : rowMood;
             if (state.activeBrush === 'eraser') {
               isPainting = true; paintAction = 'remove';
@@ -1422,9 +1476,17 @@
 
       function renderDayPanel() {
         const entries = getEntriesForDate(state.selectedDate);
+        const editable = isDateEditable(state.selectedDate);
         document.getElementById('selectedDateWeekday').textContent = getWeekdayVi(state.selectedDate);
         document.getElementById('selectedDateLabel').textContent = formatDateVi(state.selectedDate);
         document.getElementById('selectedDateBadge').textContent = `${entries.length} cảm xúc`;
+        const lockNotice = document.getElementById('calendarLockNotice');
+        const entryFormEl = document.getElementById('entryForm');
+        if (lockNotice) lockNotice.classList.toggle('hidden', editable);
+        if (entryFormEl) {
+          entryFormEl.classList.toggle('opacity-45', !editable);
+          entryFormEl.classList.toggle('pointer-events-none', !editable);
+        }
         const listEl = document.getElementById('dayEntriesList');
         if (!entries.length) {
           listEl.innerHTML = `<div class="text-center py-6 px-3 rounded-2xl bg-[#FAF8F5] border border-dashed border-[#E5DED4]"><p class="text-2xl mb-1.5">🌷</p><p class="text-xs text-stone-500">Chưa có cảm xúc nào được ghi trong ngày này.</p></div>`;
@@ -1442,10 +1504,10 @@
                     <span class="text-[11px] font-medium text-stone-500 bg-white/75 px-1.5 py-0.5 rounded-md">${escapeHtml(entry.time || '--:--')}</span>
                   </div>
                 </div>
-                <div class="flex items-center gap-1 shrink-0">
+                ${editable ? `<div class="flex items-center gap-1 shrink-0">
                   <button type="button" data-edit-id="${entry.id}" class="p-1.5 rounded-lg hover:bg-white/80 text-stone-600"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
                   <button type="button" data-delete-id="${entry.id}" class="p-1.5 rounded-lg hover:bg-white/80 text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-                </div>
+                </div>` : `<span class="text-xs text-stone-400" title="Đã khóa">🔒</span>`}
               </div>
               ${entry.note ? `<p class="text-xs sm:text-sm text-stone-700 mt-2 leading-relaxed whitespace-pre-line">${escapeHtml(entry.note)}</p>` : ''}
               ${entry.tags && entry.tags.length ? `<div class="flex flex-wrap gap-1 mt-2">${entry.tags.map(t => `<span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white/80 text-stone-600">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
@@ -1537,7 +1599,7 @@
                   <div class="flex-1 min-w-0">
                     <div class="flex items-center justify-between gap-2">
                       <div class="flex items-center gap-2 flex-wrap"><span class="text-sm font-bold" style="color:${darkTextFromHex(mood.color)}">${escapeHtml(mood.label)}</span><span class="text-[11px] text-stone-500 bg-white/75 px-1.5 py-0.5 rounded-md">${escapeHtml(e.time || '--:--')}</span></div>
-                      <button type="button" data-delete-id="${e.id}" class="p-1.5 rounded-lg hover:bg-white/80 text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                      ${isDateEditable(e.date) ? `<button type="button" data-delete-id="${e.id}" class="p-1.5 rounded-lg hover:bg-white/80 text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : `<span class="text-xs text-stone-400" title="Đã khóa">🔒</span>`}
                     </div>
                     ${e.note ? `<p class="text-sm text-stone-700 mt-1.5 whitespace-pre-line">${escapeHtml(e.note)}</p>` : ''}
                   </div>
@@ -1595,6 +1657,15 @@
         hint.classList.toggle('flex', state.entries.length === 0);
 
         document.getElementById('currentMonthLabel').textContent = formatMonthTitle(state.viewYear, state.viewMonth);
+        const lockBadge = document.getElementById('dayLockBadge');
+        const lockLabel = document.getElementById('btnToggleDayLockLabel');
+        if (lockBadge) {
+          lockBadge.classList.toggle('hidden', !state.lockPastFuture);
+          lockBadge.classList.toggle('inline-flex', state.lockPastFuture);
+        }
+        if (lockLabel) {
+          lockLabel.textContent = state.lockPastFuture ? 'Mở khóa sửa ngày khác' : 'Khóa: chỉ sửa hôm nay';
+        }
         document.getElementById('markerBarWrapper').classList.toggle('hidden', state.activeTab !== 'flower' && state.activeTab !== 'grid');
 
         renderLegendAndFilters();
@@ -1734,6 +1805,7 @@
         document.getElementById('flowerOpenDetailBtn').addEventListener('click', () => switchTab('calendar'));
         document.getElementById('flowerQuickNoteForm').addEventListener('submit', e => {
           e.preventDefault();
+          if (!isDateEditable(state.selectedDate)) { notifyLockedDay(); return; }
           const note = document.getElementById('flowerNoteInput').value.trim();
           if (!note) return;
           const moodId = (state.activeBrush && state.activeBrush !== 'eraser') ? state.activeBrush : state.moods[0].id;
@@ -1749,6 +1821,7 @@
         // Calendar detail form
         document.getElementById('entryForm').addEventListener('submit', e => {
           e.preventDefault();
+          if (!isDateEditable(state.selectedDate)) { notifyLockedDay(); return; }
           const time = document.getElementById('entryTime').value || getCurrentTimeStr();
           const note = document.getElementById('entryNote').value.trim();
           if (state.editingEntryId) {
@@ -1770,6 +1843,13 @@
         document.addEventListener('click', () => menuDropdown.classList.add('hidden'));
         menuDropdown.addEventListener('click', e => e.stopPropagation());
 
+        document.getElementById('btnToggleDayLock').addEventListener('click', () => {
+          menuDropdown.classList.add('hidden');
+          state.lockPastFuture = !state.lockPastFuture;
+          saveToStorage();
+          renderAll();
+          showToast(state.lockPastFuture ? 'Đã bật khóa: chỉ sửa được hôm nay 🔒' : 'Đã mở khóa: có thể chỉnh sửa mọi ngày 🔓', 'info');
+        });
         document.getElementById('btnManageMoods').addEventListener('click', () => { menuDropdown.classList.add('hidden'); openMoodManager(); });
         document.getElementById('btnLoadSample').addEventListener('click', () => { menuDropdown.classList.add('hidden'); loadSampleData(); });
         document.getElementById('inlineLoadSampleBtn').addEventListener('click', loadSampleData);
