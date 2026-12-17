@@ -1,0 +1,1822 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nhật Ký Cảm Xúc — Bông hoa tâm trạng & Lịch tô màu</title>
+  <meta name="description" content="Sổ tay theo dõi cảm xúc mỗi ngày theo lịch và bông hoa Mood Tracker: tự chọn màu bút, tô từng cánh hoa theo ngày, ghi chú và xem thống kê tháng." />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --bg: #FCE7F3;
+      --paper: #FFFEFA;
+      --paper-edge: #EAE2D6;
+      --ink: #292524;
+      --muted: #78716C;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #FAF3F0;
+      background-image:
+        radial-gradient(circle at 12% 15%, rgba(251, 207, 232, 0.45), transparent 38%),
+        radial-gradient(circle at 88% 82%, rgba(254, 240, 138, 0.32), transparent 36%),
+        radial-gradient(#E5D7D0 0.7px, transparent 0.7px);
+      background-size: 100% 100%, 100% 100%, 22px 22px;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .journal-title {
+      font-family: Georgia, 'Times New Roman', serif;
+      letter-spacing: -0.01em;
+    }
+
+    /* Two-page open notebook spread */
+    .spread-book {
+      background: linear-gradient(90deg,
+        #FFFEFA 0%,
+        #FFFEFA 48.2%,
+        #EFE8DC 49.6%,
+        #E2D8C8 50%,
+        #EFE8DC 50.4%,
+        #FFFEFA 51.8%,
+        #FFFEFA 100%);
+      box-shadow:
+        0 18px 42px rgba(41, 37, 36, 0.11),
+        0 4px 10px rgba(41, 37, 36, 0.06),
+        inset 0 0 0 1px #E8DFD3;
+    }
+
+    @media (max-width: 1023px) {
+      .spread-book {
+        background: var(--paper);
+      }
+    }
+
+    .dot-paper {
+      background-image: radial-gradient(#DFD6C9 0.9px, transparent 0.9px);
+      background-size: 18px 18px;
+    }
+
+    .binder-sheet {
+      background: var(--paper);
+      box-shadow: 0 10px 30px rgba(41, 37, 36, 0.06), 0 2px 6px rgba(41, 37, 36, 0.04);
+    }
+
+    .binder-rings {
+      background-image: radial-gradient(circle at center, #EAE4DC 5px, #C7BFB3 5.5px, #C7BFB3 6.5px, transparent 7px);
+      background-size: 100% 34px;
+      background-repeat: repeat-y;
+    }
+
+    /* Interactive flower petals */
+    .flower-petal {
+      cursor: pointer;
+      transition: filter 0.16s ease, stroke-width 0.16s ease, opacity 0.16s ease;
+    }
+    .flower-petal:hover {
+      filter: brightness(0.95) drop-shadow(0 2px 5px rgba(41, 37, 36, 0.18));
+      stroke-width: 2.2;
+    }
+    .flower-petal.selected-petal {
+      stroke: #1C1917;
+      stroke-width: 2.6;
+    }
+    .petal-label {
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      font-weight: 800;
+      font-size: 10px;
+      text-anchor: middle;
+      dominant-baseline: central;
+      paint-order: stroke fill;
+      stroke-linejoin: round;
+    }
+
+    /* Mini spread calendar cell */
+    .spread-day-cell {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.14s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+    .spread-day-cell:hover {
+      transform: scale(1.04);
+      z-index: 4;
+      box-shadow: 0 3px 10px rgba(41, 37, 36, 0.1);
+    }
+
+    /* Grid tracker cells */
+    .grid-cell {
+      width: 28px;
+      height: 28px;
+      min-width: 28px;
+      border-right: 1px solid #ECE7DF;
+      border-bottom: 1px solid #ECE7DF;
+      transition: background-color 0.12s ease, box-shadow 0.12s ease;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+      position: relative;
+    }
+    .grid-cell:hover {
+      z-index: 5;
+      box-shadow: inset 0 0 0 2px rgba(41, 37, 36, 0.25);
+    }
+    .grid-cell.painted {
+      box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.08);
+    }
+    .grid-cell.today-col {
+      background-image: linear-gradient(rgba(251, 191, 36, 0.09), rgba(251, 191, 36, 0.09));
+    }
+
+    .pen-chip {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+    }
+    .pen-chip:hover { transform: translateY(-2px); }
+    .pen-chip.active {
+      transform: translateY(-3px);
+      box-shadow: 0 6px 14px rgba(41, 37, 36, 0.12);
+    }
+
+    .calendar-cell {
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    .calendar-cell:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(41, 37, 36, 0.06);
+    }
+
+    .mood-btn {
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    .mood-btn:hover { transform: translateY(-1px); }
+
+    .toast-enter { animation: toastIn 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .grid-scroll::-webkit-scrollbar { height: 8px; }
+    .grid-scroll::-webkit-scrollbar-track { background: #F5F2ED; border-radius: 999px; }
+    .grid-scroll::-webkit-scrollbar-thumb { background: #D6CEC3; border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-[#FAF3F0]/90 backdrop-blur border-b border-[#E8DBD4]">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-rose-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="flower-2" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-lg font-bold tracking-tight text-stone-900 truncate leading-tight">Nhật Ký Cảm Xúc</h1>
+          <p class="text-[11px] text-stone-500 hidden sm:block leading-tight">Bông hoa tâm trạng & sổ tay tô màu</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex items-center bg-[#EFE4DF]/80 p-1 rounded-xl shrink-0 overflow-x-auto" aria-label="Chuyển đổi góc nhìn">
+        <button data-tab="flower" class="tab-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5 bg-white text-stone-900 shadow-sm whitespace-nowrap">
+          <i data-lucide="flower-2" class="w-3.5 h-3.5 text-rose-500"></i>
+          <span>Sổ tay Hoa</span>
+        </button>
+        <button data-tab="grid" class="tab-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5 text-stone-600 hover:text-stone-900 whitespace-nowrap">
+          <i data-lucide="grid-3x3" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Bảng tô màu</span>
+          <span class="sm:hidden">Bảng</span>
+        </button>
+        <button data-tab="calendar" class="tab-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5 text-stone-600 hover:text-stone-900 whitespace-nowrap">
+          <i data-lucide="calendar-days" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Lịch chi tiết</span>
+          <span class="sm:hidden">Lịch</span>
+        </button>
+        <button data-tab="stats" class="tab-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5 text-stone-600 hover:text-stone-900 whitespace-nowrap">
+          <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">Thống kê</span>
+        </button>
+        <button data-tab="timeline" class="tab-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5 text-stone-600 hover:text-stone-900 whitespace-nowrap">
+          <i data-lucide="list" class="w-3.5 h-3.5"></i>
+          <span class="hidden lg:inline">Nhật ký</span>
+        </button>
+      </nav>
+
+      <!-- Action menu -->
+      <div class="relative shrink-0">
+        <button id="menuToggleBtn" class="p-2 rounded-xl border border-[#E8DBD4] bg-white hover:bg-stone-50 text-stone-700 transition" title="Tùy chọn dữ liệu" aria-label="Tùy chọn dữ liệu">
+          <i data-lucide="more-horizontal" class="w-4 h-4"></i>
+        </button>
+        <div id="menuDropdown" class="hidden absolute right-0 mt-2 w-60 bg-white rounded-2xl border border-[#E8DBD4] shadow-xl py-1.5 z-40">
+          <button id="btnManageMoods" class="w-full px-3.5 py-2 text-left text-sm text-stone-700 hover:bg-stone-50 flex items-center gap-2.5">
+            <i data-lucide="palette" class="w-4 h-4 text-rose-500"></i>
+            <span>Tùy chỉnh màu & cảm xúc</span>
+          </button>
+          <button id="btnLoadSample" class="w-full px-3.5 py-2 text-left text-sm text-stone-700 hover:bg-stone-50 flex items-center gap-2.5">
+            <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
+            <span>Tô thử dữ liệu mẫu</span>
+          </button>
+          <button id="btnExportJson" class="w-full px-3.5 py-2 text-left text-sm text-stone-700 hover:bg-stone-50 flex items-center gap-2.5">
+            <i data-lucide="download" class="w-4 h-4 text-stone-500"></i>
+            <span>Xuất bản sao lưu (.json)</span>
+          </button>
+          <label class="w-full px-3.5 py-2 text-left text-sm text-stone-700 hover:bg-stone-50 flex items-center gap-2.5 cursor-pointer">
+            <i data-lucide="upload" class="w-4 h-4 text-stone-500"></i>
+            <span>Nhập file sao lưu (.json)</span>
+            <input id="inputImportJson" type="file" accept="application/json,.json" class="hidden" />
+          </label>
+          <div class="my-1 border-t border-stone-100"></div>
+          <button id="btnClearAll" class="w-full px-3.5 py-2 text-left text-sm text-rose-600 hover:bg-rose-50 flex items-center gap-2.5">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+            <span>Xóa toàn bộ dữ liệu</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6">
+    <!-- Shared Month Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div class="flex items-center gap-2">
+        <button id="prevMonthBtn" class="p-2 rounded-xl bg-white border border-[#E8DBD4] hover:bg-stone-50 text-stone-700 transition" title="Tháng trước" aria-label="Tháng trước">
+          <i data-lucide="chevron-left" class="w-4 h-4"></i>
+        </button>
+        <h2 id="currentMonthLabel" class="text-lg sm:text-xl font-bold text-stone-900 min-w-[162px] text-center capitalize">Tháng 12, 2026</h2>
+        <button id="nextMonthBtn" class="p-2 rounded-xl bg-white border border-[#E8DBD4] hover:bg-stone-50 text-stone-700 transition" title="Tháng sau" aria-label="Tháng sau">
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+        <button id="todayBtn" class="ml-1 px-3 py-1.5 rounded-xl bg-white border border-[#E8DBD4] hover:bg-stone-50 text-xs font-medium text-stone-700 transition">
+          Hôm nay
+        </button>
+      </div>
+
+      <div id="sampleHintBar" class="hidden items-center gap-2 bg-white/95 border border-rose-200 text-rose-900 px-3 py-1.5 rounded-xl text-xs shadow-sm">
+        <span>Trang hoa còn trống.</span>
+        <button id="inlineLoadSampleBtn" class="font-semibold underline hover:text-rose-600">Tô thử hoa mẫu</button>
+      </div>
+    </div>
+
+    <!-- Shared Marker Pen Bar (visible on Flower & Grid tabs) -->
+    <div id="markerBarWrapper" class="bg-[#FFFEFA] rounded-2xl border border-[#E8DFD3] px-3.5 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2.5 mb-4">
+      <div class="flex flex-wrap items-center gap-2" id="markerPaletteBar"></div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" id="eraserToolBtn" class="pen-chip flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E5DED4] bg-stone-50 text-xs font-semibold text-stone-700 hover:bg-stone-100">
+          <i data-lucide="eraser" class="w-3.5 h-3.5"></i>
+          <span>Tẩy</span>
+        </button>
+        <button type="button" id="openMoodManagerBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E5DED4] bg-white text-xs font-semibold text-stone-700 hover:bg-stone-50 transition">
+          <i data-lucide="palette" class="w-3.5 h-3.5 text-rose-500"></i>
+          <span class="hidden sm:inline">Tự chọn màu</span>
+          <span class="sm:hidden">Màu</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ===== VIEW 1: OPEN TWO-PAGE FLOWER JOURNAL SPREAD ===== -->
+    <section id="viewFlower" class="space-y-4">
+      <div class="spread-book rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-2">
+        <!-- LEFT PAGE: Mood Calendar + Color Key -->
+        <div class="dot-paper p-5 sm:p-7 flex flex-col justify-between border-b lg:border-b-0 border-[#EAE2D6]">
+          <div>
+            <!-- Hand-journal heading -->
+            <div class="flex items-baseline justify-between mb-4">
+              <h3 class="journal-title text-4xl sm:text-5xl font-normal italic text-stone-800 leading-none">Mood</h3>
+              <span id="flowerStatsPill" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white/90 border border-[#E8DFD3] text-stone-600 shadow-sm">0 / 31 ngày</span>
+            </div>
+
+            <!-- Calendar + vertical color key side by side (just like the photo!) -->
+            <div class="flex flex-col sm:flex-row gap-4 items-start">
+              <!-- Compact Calendar Grid -->
+              <div class="flex-1 w-full bg-white/80 rounded-2xl border-2 border-stone-800/85 overflow-hidden shadow-sm">
+                <div class="grid grid-cols-7 border-b-2 border-stone-800/85 bg-[#FAF6F0]">
+                  <div class="text-center text-[11px] font-bold text-stone-700 py-1.5 border-r border-stone-300">T2</div>
+                  <div class="text-center text-[11px] font-bold text-stone-700 py-1.5 border-r border-stone-300">T3</div>
+                  <div class="text-center text-[11px] font-bold text-stone-700 py-1.5 border-r border-stone-300">T4</div>
+                  <div class="text-center text-[11px] font-bold text-stone-700 py-1.5 border-r border-stone-300">T5</div>
+                  <div class="text-center text-[11px] font-bold text-stone-700 py-1.5 border-r border-stone-300">T6</div>
+                  <div class="text-center text-[11px] font-bold text-amber-700 py-1.5 border-r border-stone-300">T7</div>
+                  <div class="text-center text-[11px] font-bold text-rose-600 py-1.5">CN</div>
+                </div>
+                <div id="spreadCalendarGrid" class="grid grid-cols-7"></div>
+              </div>
+
+              <!-- Cute vertical mood legend on the right of the calendar -->
+              <div id="spreadVerticalLegend" class="flex sm:flex-col flex-wrap gap-2 shrink-0 pt-0.5"></div>
+            </div>
+          </div>
+
+          <!-- Compact Daily Note Card on Left Page Bottom -->
+          <div class="mt-6 bg-white/90 rounded-2xl border border-[#E6DDD1] p-4 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+              <div class="flex items-center gap-2 min-w-0">
+                <span id="flowerSelectedDayBadge" class="w-7 h-7 rounded-lg bg-stone-900 text-white text-xs font-bold flex items-center justify-center shrink-0">17</span>
+                <div class="min-w-0">
+                  <p id="flowerSelectedDateTitle" class="text-xs sm:text-sm font-bold text-stone-800 truncate">Thứ Năm, 17 tháng 12</p>
+                </div>
+              </div>
+              <button type="button" id="flowerOpenDetailBtn" class="text-[11px] font-semibold text-rose-600 hover:text-rose-700 whitespace-nowrap">
+                Chi tiết &rarr;
+              </button>
+            </div>
+
+            <div id="flowerDayMoodChips" class="flex flex-wrap gap-1.5 mb-2.5 min-h-[24px]"></div>
+
+            <form id="flowerQuickNoteForm" class="flex gap-2">
+              <input id="flowerNoteInput" type="text" placeholder="Ghi nhanh lý do tâm trạng ngày này..." class="flex-1 min-w-0 rounded-xl border border-[#E5DDD2] bg-[#FAF8F5] px-3 py-1.5 text-xs sm:text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-rose-300" />
+              <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold transition shrink-0">
+                Lưu
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- RIGHT PAGE: Blooming Flower Mood Tracker -->
+        <div class="dot-paper p-5 sm:p-7 flex flex-col items-center justify-between relative">
+          <div class="w-full flex items-baseline justify-between gap-2 mb-1">
+            <h3 class="journal-title text-2xl sm:text-3xl font-normal text-stone-800 leading-none">
+              <span class="italic text-3xl sm:text-4xl">Mood</span>
+              <span class="uppercase tracking-[0.16em] text-sm sm:text-base font-sans font-bold text-stone-600 ml-1">TRACKER</span>
+            </h3>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" id="togglePetalStyleBtn" class="px-2.5 py-1 rounded-full border border-[#E5DED4] bg-white hover:bg-stone-50 text-[10px] font-semibold text-stone-700 transition shadow-sm" title="Đổi kiểu tô nhiều màu trên cánh hoa">
+                Kẻ sọc
+              </button>
+              <span id="activeBrushLabelFlower" class="hidden sm:inline text-[11px] font-medium text-stone-500 text-right">Bấm ô lịch hoặc cánh hoa để tô</span>
+            </div>
+          </div>
+
+          <!-- Interactive SVG Flower -->
+          <div class="w-full max-w-[430px] mx-auto my-1 relative flex items-center justify-center">
+            <svg id="moodFlowerSvg" viewBox="0 0 420 460" class="w-full h-auto overflow-visible" role="img" aria-label="Bông hoa theo dõi cảm xúc theo ngày"></svg>
+          </div>
+
+          <!-- Bottom Legend Chips (like AMAZING, GOOD in the photo) -->
+          <div id="flowerBottomLegend" class="w-full flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== VIEW 2: BULLET JOURNAL GRID TRACKER ===== -->
+    <section id="viewGrid" class="hidden space-y-4">
+      <div class="binder-sheet rounded-3xl border border-[#E5DED4] overflow-hidden">
+        <div class="px-4 sm:px-6 pt-4 pb-3 border-b border-[#ECE7DF] flex flex-wrap items-center justify-between gap-2 bg-[#FFFEFA]">
+          <div class="flex items-center gap-2.5">
+            <span class="text-[11px] font-extrabold tracking-[0.18em] uppercase text-stone-800 border-b-2 border-stone-800 pb-0.5">MONTHLY TRACKER</span>
+            <span class="text-xs text-stone-400">•</span>
+            <span class="text-xs font-medium text-stone-500">Chạm hoặc kéo chuột để tô màu cảm xúc từng ngày</span>
+          </div>
+          <span id="gridSummaryText" class="text-[11px] font-medium text-stone-600">0 ô đã tô</span>
+        </div>
+
+        <div class="flex">
+          <div class="hidden sm:block w-5 shrink-0 bg-[#F7F3EC] border-r border-[#E8E2D9] binder-rings"></div>
+          <div class="flex-1 overflow-x-auto grid-scroll bg-[#FFFEFA]">
+            <table id="trackerGridTable" class="border-collapse w-max min-w-full">
+              <thead id="trackerGridHead"></thead>
+              <tbody id="trackerGridBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="px-4 sm:px-6 py-2.5 bg-[#FAF8F4] border-t border-[#ECE7DF] flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-500">
+          <span>Mẹo: Chọn bút màu phía trên rồi nhấn giữ & kéo ngang để tô nhiều ngày liên tiếp.</span>
+          <span id="activeBrushLabel" class="font-semibold text-stone-700">Chế độ: Chạm theo dòng</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== VIEW 3: DETAILED CALENDAR ===== -->
+    <section id="viewCalendar" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div class="lg:col-span-7 xl:col-span-8 bg-[#FFFEFA] rounded-3xl border border-[#E5DED4] p-4 sm:p-5 shadow-sm">
+        <div class="grid grid-cols-7 gap-1.5 sm:gap-2 mb-2">
+          <div class="text-center text-[11px] font-semibold uppercase tracking-wide text-stone-400 py-1">T2</div>
+          <div class="text-center text-[11px] font-semibold uppercase tracking-wide text-stone-400 py-1">T3</div>
+          <div class="text-center text-[11px] font-semibold uppercase tracking-wide text-stone-400 py-1">T4</div>
+          <div class="text-center text-[11px] font-semibold uppercase tracking-wide text-stone-400 py-1">T5</div>
+          <div class="text-center text-[11px] font-semibold uppercase tracking-wide text-stone-400 py-1">T6</div>
+          <div class="text-center text-[11px] font-semibold uppercase tracking-wide text-amber-600/80 py-1">T7</div>
+          <div class="text-center text-[11px] font-semibold uppercase tracking-wide text-rose-500/80 py-1">CN</div>
+        </div>
+        <div id="calendarGrid" class="grid grid-cols-7 gap-1.5 sm:gap-2"></div>
+        <div class="mt-5 pt-4 border-t border-stone-100 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-stone-600" id="moodLegend"></div>
+      </div>
+
+      <aside class="lg:col-span-5 xl:col-span-4 space-y-4">
+        <div class="bg-[#FFFEFA] rounded-3xl border border-[#E5DED4] p-4 sm:p-5 shadow-sm">
+          <div class="flex items-start justify-between gap-2 mb-4">
+            <div>
+              <p class="text-[11px] uppercase tracking-wider font-semibold text-stone-400" id="selectedDateWeekday">Thứ Năm</p>
+              <h3 class="text-base sm:text-lg font-bold text-stone-900" id="selectedDateLabel">17 tháng 12, 2026</h3>
+            </div>
+            <span id="selectedDateBadge" class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-stone-100 text-stone-600 whitespace-nowrap">0 cảm xúc</span>
+          </div>
+
+          <form id="entryForm" class="space-y-4">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-xs font-semibold text-stone-700" id="formModeTitle">Thêm cảm xúc mới</label>
+                <button type="button" id="cancelEditBtn" class="hidden text-xs font-medium text-rose-600 hover:underline">Hủy sửa</button>
+              </div>
+              <div id="moodSelector" class="grid grid-cols-3 gap-2"></div>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <label for="entryTime" class="text-xs font-semibold text-stone-600 whitespace-nowrap">Thời điểm:</label>
+              <input id="entryTime" type="time" class="flex-1 rounded-xl border border-[#E5DED4] bg-[#FAF8F5] px-3 py-1.5 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-900/15" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-stone-600 mb-2">Hoạt động / Lý do (tùy chọn)</label>
+              <div id="tagSelector" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <div>
+              <label for="entryNote" class="block text-xs font-semibold text-stone-600 mb-1.5">Ghi chú ngắn</label>
+              <textarea id="entryNote" rows="2" placeholder="Hôm nay có điều gì khiến bạn thấy như vậy?" class="w-full rounded-xl border border-[#E5DED4] bg-[#FAF8F5] px-3 py-2 text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-900/15 resize-none"></textarea>
+            </div>
+
+            <button type="submit" id="saveEntryBtn" class="w-full py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-sm font-semibold transition flex items-center justify-center gap-2 shadow-sm">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span id="saveEntryBtnLabel">Lưu cảm xúc</span>
+            </button>
+          </form>
+        </div>
+
+        <div class="bg-[#FFFEFA] rounded-3xl border border-[#E5DED4] p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h4 class="text-sm font-bold text-stone-900">Nhật ký trong ngày</h4>
+            <span class="text-[11px] text-stone-400">Sắp xếp theo giờ</span>
+          </div>
+          <div id="dayEntriesList" class="space-y-2.5"></div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- ===== VIEW 4: STATS ===== -->
+    <section id="viewStats" class="hidden space-y-5">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-[#FFFEFA] rounded-2xl border border-[#E5DED4] p-4 shadow-sm">
+          <p class="text-xs font-medium text-stone-500">Tổng lượt tô / ghi</p>
+          <p id="statTotalEntries" class="text-2xl font-bold text-stone-900 mt-1">0</p>
+        </div>
+        <div class="bg-[#FFFEFA] rounded-2xl border border-[#E5DED4] p-4 shadow-sm">
+          <p class="text-xs font-medium text-stone-500">Số ngày có ghi</p>
+          <p id="statDaysLogged" class="text-2xl font-bold text-stone-900 mt-1">0</p>
+        </div>
+        <div class="bg-[#FFFEFA] rounded-2xl border border-[#E5DED4] p-4 shadow-sm">
+          <p class="text-xs font-medium text-stone-500">Cảm xúc chủ đạo</p>
+          <p id="statTopMood" class="text-lg sm:text-xl font-bold text-stone-900 mt-1 truncate">—</p>
+        </div>
+        <div class="bg-[#FFFEFA] rounded-2xl border border-[#E5DED4] p-4 shadow-sm">
+          <p class="text-xs font-medium text-stone-500">Chuỗi ghi liên tiếp</p>
+          <p id="statStreak" class="text-2xl font-bold text-stone-900 mt-1">0 ngày</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5 bg-[#FFFEFA] rounded-3xl border border-[#E5DED4] p-5 shadow-sm">
+          <h3 class="text-sm font-bold text-stone-900 mb-1">Phân bổ cảm xúc</h3>
+          <p class="text-xs text-stone-500 mb-4">Tỷ lệ các cánh hoa & ô cảm xúc trong tháng</p>
+          <div class="relative h-72 flex items-center justify-center">
+            <canvas id="moodPieChart"></canvas>
+            <p id="pieEmptyText" class="hidden absolute text-sm text-stone-400 text-center px-4">Chưa có dữ liệu cảm xúc trong tháng này</p>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 bg-[#FFFEFA] rounded-3xl border border-[#E5DED4] p-5 shadow-sm">
+          <h3 class="text-sm font-bold text-stone-900 mb-1">Số lần xuất hiện theo cảm xúc</h3>
+          <p class="text-xs text-stone-500 mb-4">So sánh từng màu cảm xúc bạn đã tô trong tháng</p>
+          <div class="relative h-72 flex items-center justify-center">
+            <canvas id="moodBarChart"></canvas>
+            <p id="barEmptyText" class="hidden absolute text-sm text-stone-400 text-center px-4">Tô ít nhất 1 cánh hoa để xem biểu đồ cột</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-[#FFFEFA] rounded-3xl border border-[#E5DED4] p-5 shadow-sm">
+        <h3 class="text-sm font-bold text-stone-900 mb-1">Hoạt động đi kèm thường xuyên</h3>
+        <p class="text-xs text-stone-500 mb-4">Các thẻ bạn gắn nhiều nhất trong tháng</p>
+        <div id="topTagsList" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- ===== VIEW 5: TIMELINE ===== -->
+    <section id="viewTimeline" class="hidden space-y-4">
+      <div class="bg-[#FFFEFA] rounded-3xl border border-[#E5DED4] p-4 sm:p-5 shadow-sm space-y-3">
+        <div class="flex flex-col sm:flex-row gap-3">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="timelineSearch" type="text" placeholder="Tìm theo nội dung ghi chú hoặc thẻ hoạt động..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-[#E5DED4] bg-[#FAF8F5] text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-900/15" />
+          </div>
+          <select id="timelineMoodFilter" class="rounded-xl border border-[#E5DED4] bg-[#FAF8F5] px-3 py-2 text-sm text-stone-700 focus:outline-none focus:ring-2 focus:ring-stone-900/15">
+            <option value="all">Tất cả cảm xúc</option>
+          </select>
+        </div>
+      </div>
+      <div id="timelineList" class="space-y-3"></div>
+    </section>
+  </main>
+
+  <!-- Manage Moods & Colors Modal -->
+  <div id="moodManagerModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-[2px]">
+    <div class="bg-[#FFFEFA] rounded-3xl border border-[#E5DED4] shadow-2xl max-w-lg w-full max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#ECE7DF] flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-stone-900">Tùy chỉnh màu & cảm xúc</h3>
+          <p class="text-xs text-stone-500">Đổi màu bút tô, tên gọi, emoji hoặc thêm cảm xúc mới</p>
+        </div>
+        <button type="button" id="closeMoodManagerBtn" class="p-1.5 rounded-xl hover:bg-stone-100 text-stone-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 flex-1">
+        <div id="moodManagerList" class="space-y-2.5"></div>
+
+        <form id="addMoodForm" class="pt-4 border-t border-[#ECE7DF] space-y-3">
+          <h4 class="text-xs font-bold uppercase tracking-wide text-stone-500">Thêm cảm xúc mới</h4>
+          <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+            <input id="newMoodEmoji" type="text" maxlength="4" value="🤩" class="w-12 text-center rounded-xl border border-[#E5DED4] bg-[#FAF8F5] px-2 py-2 text-lg" title="Emoji" />
+            <input id="newMoodLabel" type="text" maxlength="20" placeholder="Ví dụ: Biết ơn, Hào hứng..." class="flex-1 min-w-[140px] rounded-xl border border-[#E5DED4] bg-[#FAF8F5] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900/15" />
+            <input id="newMoodColor" type="color" value="#FB923C" class="w-11 h-10 p-0.5 rounded-xl border border-[#E5DED4] bg-white cursor-pointer" title="Chọn màu bút" />
+            <button type="submit" class="px-4 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-sm font-semibold transition shrink-0">Thêm</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] text-stone-400 mr-1">Màu gợi ý:</span>
+            <button type="button" data-swatch="#F472B6" class="w-5 h-5 rounded-full border border-white shadow-sm" style="background:#F472B6"></button>
+            <button type="button" data-swatch="#FB7185" class="w-5 h-5 rounded-full border border-white shadow-sm" style="background:#FB7185"></button>
+            <button type="button" data-swatch="#FBBF24" class="w-5 h-5 rounded-full border border-white shadow-sm" style="background:#FBBF24"></button>
+            <button type="button" data-swatch="#A3E635" class="w-5 h-5 rounded-full border border-white shadow-sm" style="background:#A3E635"></button>
+            <button type="button" data-swatch="#2DD4BF" class="w-5 h-5 rounded-full border border-white shadow-sm" style="background:#2DD4BF"></button>
+            <button type="button" data-swatch="#38BDF8" class="w-5 h-5 rounded-full border border-white shadow-sm" style="background:#38BDF8"></button>
+            <button type="button" data-swatch="#A78BFA" class="w-5 h-5 rounded-full border border-white shadow-sm" style="background:#A78BFA"></button>
+            <button type="button" data-swatch="#F97316" class="w-5 h-5 rounded-full border border-white shadow-sm" style="background:#F97316"></button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Modal -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-[2px]">
+    <div class="bg-[#FFFEFA] rounded-3xl border border-[#E5DED4] shadow-2xl max-w-sm w-full p-5 space-y-4">
+      <h3 id="confirmTitle" class="text-base font-bold text-stone-900">Xác nhận</h3>
+      <p id="confirmMessage" class="text-sm text-stone-600 leading-relaxed"></p>
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="confirmCancelBtn" class="px-4 py-2 rounded-xl border border-[#E5DED4] text-sm font-medium text-stone-700 hover:bg-stone-50 transition">Hủy</button>
+        <button id="confirmOkBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-sm font-semibold text-white transition">Xác nhận</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'nhat_ky_cam_xuc_v3';
+
+      const nowRef = new Date();
+      const TODAY_KEY = toDateKey(nowRef.getFullYear(), nowRef.getMonth(), nowRef.getDate());
+
+      // Vibrant pastel/floral marker palette inspired by the flower spread!
+      const DEFAULT_MOODS = [
+        { id: 'amazing', label: 'Tuyệt vời', emoji: '😄', color: '#EC4899' },
+        { id: 'good', label: 'Vui vẻ', emoji: '😊', color: '#FDBA74' },
+        { id: 'calm', label: 'Bình yên', emoji: '😌', color: '#38BDF8' },
+        { id: 'okay', label: 'Bình thường', emoji: '😐', color: '#A3E635' },
+        { id: 'stressed', label: 'Mệt / Căng', emoji: '😣', color: '#F43F5E' }
+      ];
+
+      const TAGS = [
+        'Công việc', 'Học tập', 'Gia đình', 'Bạn bè',
+        'Thể thao', 'Nghỉ ngơi', 'Ăn ngon', 'Ngủ đủ',
+        'Thời tiết', 'Sức khỏe', 'Tự hào', 'Áp lực'
+      ];
+
+      const WEEKDAYS_VI = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+
+      let state = {
+        moods: DEFAULT_MOODS.map(m => ({ ...m })),
+        entries: [],
+        activeTab: 'flower',
+        viewYear: nowRef.getFullYear(),
+        viewMonth: nowRef.getMonth(),
+        selectedDate: TODAY_KEY,
+        selectedMood: DEFAULT_MOODS[0].id,
+        activeBrush: DEFAULT_MOODS[0].id, // default holding first pretty pink pen!
+        petalStyle: 'stripe', // 'stripe' (vạch kẻ sọc sắc nét) | 'blend' (chuyển màu mượt)
+        selectedTags: [],
+        editingEntryId: null,
+        timelineSearch: '',
+        timelineMoodFilter: 'all'
+      };
+
+      let pieChartInstance = null;
+      let barChartInstance = null;
+      let confirmCallback = null;
+      let isPainting = false;
+      let paintAction = 'add';
+
+      // Color helpers
+      function hexToRgb(hex) {
+        const clean = (hex || '#94A3B8').replace('#', '');
+        const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+        const num = parseInt(full, 16);
+        return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+      }
+      function softBgFromHex(hex, alpha = 0.16) {
+        const { r, g, b } = hexToRgb(hex);
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      }
+      function borderFromHex(hex, alpha = 0.42) {
+        const { r, g, b } = hexToRgb(hex);
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      }
+      function isLightColor(hex) {
+        const { r, g, b } = hexToRgb(hex);
+        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        return lum > 0.65;
+      }
+      function darkTextFromHex(hex) {
+        const { r, g, b } = hexToRgb(hex);
+        return `rgb(${Math.max(0, Math.round(r * 0.52))}, ${Math.max(0, Math.round(g * 0.52))}, ${Math.max(0, Math.round(b * 0.52))})`;
+      }
+
+      function getMoodById(id) { return state.moods.find(m => m.id === id) || state.moods[0]; }
+      function pad2(n) { return String(n).padStart(2, '0'); }
+      function toDateKey(y, m, d) { return `${y}-${pad2(m + 1)}-${pad2(d)}`; }
+      function parseDateKey(k) { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); }
+      function getCurrentTimeStr() { const d = new Date(); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; }
+      function generateId(prefix = 'e') { return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`; }
+      function escapeHtml(str) {
+        return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+      function formatMonthTitle(y, m) { return `Tháng ${m + 1}, ${y}`; }
+      function formatDateVi(k) { const d = parseDateKey(k); return `${d.getDate()} tháng ${d.getMonth() + 1}, ${d.getFullYear()}`; }
+      function getWeekdayVi(k) { return WEEKDAYS_VI[parseDateKey(k).getDay()]; }
+
+      // Storage
+      function loadFromStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('nhat_ky_cam_xuc_v2') || localStorage.getItem('nhat_ky_cam_xuc_v1');
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            state.entries = parsed;
+          } else if (parsed && typeof parsed === 'object') {
+            if (Array.isArray(parsed.moods) && parsed.moods.length > 0) state.moods = parsed.moods;
+            if (Array.isArray(parsed.entries)) state.entries = parsed.entries;
+          }
+          if (!state.moods.some(m => m.id === state.selectedMood)) state.selectedMood = state.moods[0].id;
+          if (state.activeBrush && state.activeBrush !== 'eraser' && !state.moods.some(m => m.id === state.activeBrush)) {
+            state.activeBrush = state.moods[0].id;
+          }
+        } catch (err) {
+          console.warn('Không thể đọc dữ liệu:', err);
+        }
+      }
+
+      function saveToStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ moods: state.moods, entries: state.entries }));
+        } catch (err) {
+          console.warn('Không thể lưu dữ liệu:', err);
+        }
+      }
+
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        const colors = type === 'error' ? 'bg-rose-600 text-white' : type === 'info' ? 'bg-stone-800 text-white' : 'bg-emerald-700 text-white';
+        el.className = `toast-enter pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium ${colors}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(8px)';
+          setTimeout(() => el.remove(), 220);
+        }, 2300);
+      }
+
+      function openConfirm(title, message, okText, onConfirm) {
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMessage').textContent = message;
+        document.getElementById('confirmOkBtn').textContent = okText || 'Xác nhận';
+        confirmCallback = onConfirm;
+        document.getElementById('confirmModal').classList.remove('hidden');
+      }
+      function closeConfirm() {
+        document.getElementById('confirmModal').classList.add('hidden');
+        confirmCallback = null;
+      }
+
+      function getEntriesForDate(dateKey) {
+        return state.entries.filter(e => e.date === dateKey).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+      }
+      function getEntriesForMonth(y, m) {
+        const prefix = `${y}-${pad2(m + 1)}-`;
+        return state.entries.filter(e => e.date && e.date.startsWith(prefix));
+      }
+      function hasMoodOnDate(dateKey, moodId) {
+        return state.entries.some(e => e.date === dateKey && e.mood === moodId);
+      }
+      function getDominantMood(entries) {
+        if (!entries.length) return null;
+        const counts = {};
+        entries.forEach(e => { counts[e.mood] = (counts[e.mood] || 0) + 1; });
+        let bestId = entries[entries.length - 1].mood;
+        let bestCount = counts[bestId] || 0;
+        for (const e of [...entries].reverse()) {
+          if (counts[e.mood] > bestCount) { bestCount = counts[e.mood]; bestId = e.mood; }
+        }
+        return getMoodById(bestId);
+      }
+
+      function paintSingleDayWithBrush(dateKey) {
+        state.selectedDate = dateKey;
+        if (state.activeBrush === 'eraser') {
+          state.entries = state.entries.filter(e => e.date !== dateKey);
+          saveToStorage();
+          return;
+        }
+        if (!state.activeBrush) {
+          // Just select the day
+          return;
+        }
+        const brushId = state.activeBrush;
+        const dayEntries = getEntriesForDate(dateKey);
+        const existingMatching = dayEntries.filter(e => e.mood === brushId);
+        if (existingMatching.length > 0 && !existingMatching.some(e => e.note)) {
+          // Toggle only this color off while keeping all other colors on the petal!
+          const removeIds = new Set(existingMatching.map(e => e.id));
+          state.entries = state.entries.filter(e => !removeIds.has(e.id));
+        } else if (existingMatching.length === 0) {
+          // Add this color alongside any existing colors (unlimited colors per petal!)
+          state.entries.push({
+            id: generateId(),
+            date: dateKey,
+            time: dateKey === TODAY_KEY ? getCurrentTimeStr() : '12:00',
+            mood: brushId,
+            tags: [],
+            note: '',
+            createdAt: Date.now()
+          });
+        }
+        saveToStorage();
+      }
+
+      function toggleGridCell(dateKey, moodId, forceAction = null) {
+        const exists = hasMoodOnDate(dateKey, moodId);
+        const shouldAdd = forceAction ? (forceAction === 'add') : !exists;
+        if (shouldAdd && !exists) {
+          state.entries.push({
+            id: generateId(), date: dateKey,
+            time: dateKey === TODAY_KEY ? getCurrentTimeStr() : '12:00',
+            mood: moodId, tags: [], note: '', createdAt: Date.now()
+          });
+          saveToStorage();
+        } else if (!shouldAdd && exists) {
+          state.entries = state.entries.filter(e => !(e.date === dateKey && e.mood === moodId));
+          saveToStorage();
+        }
+      }
+
+      function calculateStreak() {
+        const datesSet = new Set(state.entries.map(e => e.date));
+        if (!datesSet.size) return 0;
+        let streak = 0;
+        const cursor = parseDateKey(TODAY_KEY);
+        const todayStr = toDateKey(cursor.getFullYear(), cursor.getMonth(), cursor.getDate());
+        if (!datesSet.has(todayStr)) cursor.setDate(cursor.getDate() - 1);
+        while (true) {
+          const key = toDateKey(cursor.getFullYear(), cursor.getMonth(), cursor.getDate());
+          if (datesSet.has(key)) { streak++; cursor.setDate(cursor.getDate() - 1); }
+          else break;
+        }
+        return streak;
+      }
+
+      function buildSampleEntries() {
+        const y = state.viewYear;
+        const m = state.viewMonth;
+        const maxDay = (y === nowRef.getFullYear() && m === nowRef.getMonth())
+          ? Math.max(1, Math.min(nowRef.getDate(), 31))
+          : 22;
+        const samples = [];
+        const moodIds = state.moods.map(x => x.id);
+        const notes = [
+          'Hôm nay rất vui, làm xong việc sớm!',
+          'Đi cà phê cùng bạn thân cực kỳ thư giãn.',
+          'Ngày bình yên, đọc sách và nghe nhạc.',
+          'Hơi bận một chút nhưng vẫn ổn.',
+          'Tự thưởng cho mình một bữa ăn thật ngon.'
+        ];
+        for (let day = 1; day <= maxDay; day++) {
+          const dateKey = toDateKey(y, m, day);
+          const idx = (day * 2 + (day % 3)) % moodIds.length;
+          samples.push({
+            id: generateId(),
+            date: dateKey,
+            time: '10:00',
+            mood: moodIds[idx],
+            tags: day % 2 === 0 ? ['Bạn bè'] : ['Công việc'],
+            note: day % 3 === 0 ? notes[day % notes.length] : '',
+            createdAt: Date.now()
+          });
+          // Showcase multi-color petals on several days!
+          if (day % 3 === 0 && moodIds.length > 1) {
+            samples.push({
+              id: generateId(), date: dateKey, time: '15:00',
+              mood: moodIds[(idx + 1) % moodIds.length], tags: [], note: '', createdAt: Date.now()
+            });
+          }
+          if (day % 5 === 0 && moodIds.length > 2) {
+            samples.push({
+              id: generateId(), date: dateKey, time: '20:30',
+              mood: moodIds[(idx + 2) % moodIds.length], tags: [], note: '', createdAt: Date.now()
+            });
+          }
+        }
+        return samples;
+      }
+
+      // ===== RENDER: SHARED MARKER BAR =====
+      function renderMarkerPalette() {
+        const bar = document.getElementById('markerPaletteBar');
+        bar.innerHTML = state.moods.map(m => {
+          const active = state.activeBrush === m.id;
+          return `
+            <button type="button" data-brush="${m.id}"
+              class="pen-chip ${active ? 'active' : ''} flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-semibold cursor-pointer bg-white"
+              style="border-color:${active ? m.color : '#E5DED4'}; box-shadow:${active ? '0 0 0 2px ' + softBgFromHex(m.color, 0.45) : 'none'};">
+              <span class="w-4 h-4 rounded-full border border-black/10 shrink-0 flex items-center justify-center" style="background:${m.color}">
+                ${active ? '<span class="w-1.5 h-1.5 rounded-full bg-white"></span>' : ''}
+              </span>
+              <span class="text-stone-800">${m.emoji} ${escapeHtml(m.label)}</span>
+            </button>
+          `;
+        }).join('');
+
+        bar.querySelectorAll('[data-brush]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.brush;
+            state.activeBrush = (state.activeBrush === id) ? null : id;
+            renderMarkerPalette();
+            renderSpreadLegends();
+            updateBrushLabels();
+          });
+        });
+
+        // Append a sleek inline "+" quick-color button directly on the marker bar
+        const quickAddBtn = document.createElement('button');
+        quickAddBtn.type = 'button';
+        quickAddBtn.className = 'flex items-center justify-center w-8 h-8 rounded-full border border-dashed border-stone-400 bg-white hover:bg-stone-50 text-stone-600 hover:text-stone-900 transition text-sm font-bold cursor-pointer';
+        quickAddBtn.title = 'Thêm màu cảm xúc mới (không giới hạn số màu)';
+        quickAddBtn.textContent = '+';
+        quickAddBtn.addEventListener('click', openMoodManager);
+        bar.appendChild(quickAddBtn);
+
+        const styleBtn = document.getElementById('togglePetalStyleBtn');
+        if (styleBtn) {
+          styleBtn.textContent = state.petalStyle === 'blend' ? 'Chuyển màu' : 'Kẻ sọc';
+        }
+
+        const eraserBtn = document.getElementById('eraserToolBtn');
+        const eraserActive = state.activeBrush === 'eraser';
+        eraserBtn.classList.toggle('active', eraserActive);
+        eraserBtn.classList.toggle('bg-stone-900', eraserActive);
+        eraserBtn.classList.toggle('text-white', eraserActive);
+        eraserBtn.classList.toggle('border-stone-900', eraserActive);
+        eraserBtn.classList.toggle('bg-stone-50', !eraserActive);
+        eraserBtn.classList.toggle('text-stone-700', !eraserActive);
+
+        updateBrushLabels();
+      }
+
+      function updateBrushLabels() {
+        const gridEl = document.getElementById('activeBrushLabel');
+        const flowerEl = document.getElementById('activeBrushLabelFlower');
+        if (state.activeBrush === 'eraser') {
+          gridEl.textContent = 'Đang cầm: Cục tẩy';
+          flowerEl.textContent = 'Đang cầm: Cục tẩy • chạm ngày để xóa';
+        } else if (state.activeBrush) {
+          const m = getMoodById(state.activeBrush);
+          gridEl.textContent = `Đang cầm bút: ${m.emoji} ${m.label}`;
+          flowerEl.textContent = `Đang cầm: ${m.emoji} ${m.label}`;
+        } else {
+          gridEl.textContent = 'Chế độ: Chạm theo dòng';
+          flowerEl.textContent = 'Chế độ: Chọn ngày để xem ghi chú';
+        }
+      }
+
+      // ===== RENDER: VIEW 1 — FLOWER SPREAD =====
+      function renderSpreadLegends() {
+        // Vertical square key beside calendar
+        const vLegend = document.getElementById('spreadVerticalLegend');
+        vLegend.innerHTML = state.moods.map(m => {
+          const active = state.activeBrush === m.id;
+          return `
+            <button type="button" data-pick-mood="${m.id}"
+              class="group flex items-center gap-2 text-left transition cursor-pointer"
+              title="Chọn bút màu ${escapeHtml(m.label)}">
+              <span class="w-7 h-7 rounded-lg border-2 flex items-center justify-center text-sm shadow-sm transition ${active ? 'scale-110 border-stone-900' : 'border-stone-700/70 group-hover:scale-105'}"
+                style="background:${m.color}">
+                ${m.emoji}
+              </span>
+              <span class="text-[11px] font-semibold text-stone-700 sm:hidden">${escapeHtml(m.label)}</span>
+            </button>
+          `;
+        }).join('');
+
+        vLegend.querySelectorAll('[data-pick-mood]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.activeBrush = (state.activeBrush === btn.dataset.pickMood) ? null : btn.dataset.pickMood;
+            renderMarkerPalette();
+            renderSpreadLegends();
+          });
+        });
+
+        // Bottom swatches under flower
+        const bLegend = document.getElementById('flowerBottomLegend');
+        bLegend.innerHTML = state.moods.map(m => `
+          <button type="button" data-pick-mood="${m.id}" class="flex items-center gap-1.5 text-xs font-medium text-stone-700 hover:text-stone-900 cursor-pointer">
+            <span class="w-4 h-4 rounded border border-stone-700/40 inline-block" style="background:${m.color}"></span>
+            <span class="uppercase tracking-wider text-[10px] font-bold text-stone-600">${escapeHtml(m.label)}</span>
+          </button>
+        `).join('');
+
+        bLegend.querySelectorAll('[data-pick-mood]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.activeBrush = (state.activeBrush === btn.dataset.pickMood) ? null : btn.dataset.pickMood;
+            renderMarkerPalette();
+            renderSpreadLegends();
+          });
+        });
+      }
+
+      function renderSpreadCalendar() {
+        const grid = document.getElementById('spreadCalendarGrid');
+        const year = state.viewYear;
+        const month = state.viewMonth;
+        const firstDay = new Date(year, month, 1);
+        const startOffset = (firstDay.getDay() + 6) % 7;
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const monthEntries = getEntriesForMonth(year, month);
+        const filledDaysCount = new Set(monthEntries.map(e => e.date)).size;
+
+        document.getElementById('flowerStatsPill').textContent = `${filledDaysCount} / ${daysInMonth} ngày`;
+
+        const totalSlots = Math.ceil((startOffset + daysInMonth) / 7) * 7;
+        const cells = [];
+
+        for (let i = 0; i < totalSlots; i++) {
+          const dayNum = i - startOffset + 1;
+          const isLastCol = (i % 7) === 6;
+          const borderClasses = `border-b border-stone-300 ${isLastCol ? '' : 'border-r border-stone-300'}`;
+
+          if (dayNum < 1 || dayNum > daysInMonth) {
+            cells.push(`<div class="aspect-square bg-stone-50/40 ${borderClasses}"></div>`);
+            continue;
+          }
+
+          const dateKey = toDateKey(year, month, dayNum);
+          const dayEntries = getEntriesForDate(dateKey);
+          const dominant = getDominantMood(dayEntries);
+          const isToday = dateKey === TODAY_KEY;
+          const isSelected = dateKey === state.selectedDate;
+
+          let bgStyle = dominant ? dominant.color : 'transparent';
+          // Support UNLIMITED colors inside each calendar cell (stripe or smooth blend)
+          const uniqueColors = [...new Set(dayEntries.map(e => getMoodById(e.mood).color))];
+          if (uniqueColors.length > 1) {
+            if (state.petalStyle === 'blend') {
+              bgStyle = `linear-gradient(135deg, ${uniqueColors.join(', ')})`;
+            } else {
+              const step = 100 / uniqueColors.length;
+              const stops = uniqueColors.map((c, idx) => `${c} ${(idx * step).toFixed(2)}%, ${c} ${((idx + 1) * step).toFixed(2)}%`).join(', ');
+              bgStyle = `linear-gradient(135deg, ${stops})`;
+            }
+          }
+
+          const numColor = uniqueColors.length > 1
+            ? '#1C1917'
+            : (dominant ? (isLightColor(dominant.color) ? '#292524' : '#FFFFFF') : (isToday ? '#E11D48' : '#57534E'));
+          const numHalo = uniqueColors.length > 1 ? 'text-shadow: 0 0 3px rgba(255,255,255,0.95), 0 0 6px rgba(255,255,255,0.85);' : '';
+
+          cells.push(`
+            <button type="button" data-spread-date="${dateKey}"
+              class="spread-day-cell relative aspect-square flex flex-col items-center justify-center p-0.5 ${borderClasses} ${isSelected ? 'ring-2 ring-inset ring-stone-900 z-10' : ''}"
+              style="background:${bgStyle};"
+              title="Ngày ${dayNum}/${month + 1}${dominant ? ' • ' + dominant.label : ''}">
+              <span class="text-[11px] sm:text-xs font-bold leading-none ${isToday && !dominant ? 'underline decoration-2 underline-offset-2' : ''}" style="color:${numColor}; ${numHalo}">${dayNum}</span>
+              ${dayEntries.some(e => e.note) ? `<span class="w-1 h-1 rounded-full mt-0.5" style="background:${numColor}; opacity:0.85;"></span>` : ''}
+            </button>
+          `);
+        }
+
+        grid.innerHTML = cells.join('');
+
+        grid.querySelectorAll('[data-spread-date]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            paintSingleDayWithBrush(btn.dataset.spreadDate);
+            renderFlowerSpread();
+          });
+        });
+      }
+
+      // Generate pointed botanical petal path pointing upward along negative Y, rotated by angle
+      function petalPathD(cx, cy, rInner, rOuter, halfWidth, angleDeg) {
+        const rad = (angleDeg - 90) * Math.PI / 180;
+        const perp = rad + Math.PI / 2;
+        const pt = (r, w) => {
+          const x = cx + Math.cos(rad) * r + Math.cos(perp) * w;
+          const y = cy + Math.sin(rad) * r + Math.sin(perp) * w;
+          return `${x.toFixed(1)},${y.toFixed(1)}`;
+        };
+        const rMid = rInner + (rOuter - rInner) * 0.45;
+        const rCtrl = rInner + (rOuter - rInner) * 0.78;
+        return [
+          `M ${pt(rInner, -halfWidth * 0.42)}`,
+          `Q ${pt(rMid, -halfWidth * 1.15)} ${pt(rCtrl, -halfWidth * 0.55)}`,
+          `L ${pt(rOuter, 0)}`,
+          `L ${pt(rCtrl, halfWidth * 0.55)}`,
+          `Q ${pt(rMid, halfWidth * 1.15)} ${pt(rInner, halfWidth * 0.42)}`,
+          'Z'
+        ].join(' ');
+      }
+
+      function renderMoodFlower() {
+        const svg = document.getElementById('moodFlowerSvg');
+        const year = state.viewYear;
+        const month = state.viewMonth;
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+        const cx = 210;
+        const cy = 195;
+
+        // Layer allocation across 3 concentric rings so every petal is generous & clearly readable
+        const innerCount = 7;                         // days 1..7
+        const middleCount = 11;                       // days 8..18
+        const outerCount = daysInMonth - 18;          // days 19..daysInMonth (10..13)
+
+        const petals = [];
+        // Inner ring
+        for (let i = 0; i < innerCount; i++) {
+          petals.push({
+            day: i + 1,
+            layer: 0,
+            angle: (i * 360) / innerCount,
+            rInner: 38,
+            rOuter: 100,
+            halfWidth: 23,
+            labelR: 72
+          });
+        }
+        // Middle ring
+        for (let i = 0; i < middleCount; i++) {
+          petals.push({
+            day: innerCount + i + 1,
+            layer: 1,
+            angle: (i * 360) / middleCount + 16,
+            rInner: 74,
+            rOuter: 140,
+            halfWidth: 21,
+            labelR: 112
+          });
+        }
+        // Outer ring
+        for (let i = 0; i < outerCount; i++) {
+          petals.push({
+            day: innerCount + middleCount + i + 1,
+            layer: 2,
+            angle: (i * 360) / outerCount + 9,
+            rInner: 112,
+            rOuter: 180,
+            halfWidth: 19,
+            labelR: 152
+          });
+        }
+
+        // Draw outer -> middle -> inner so inner petals layer beautifully on top (just like a real lotus/dahlia!)
+        const ordered = [...petals].sort((a, b) => b.layer - a.layer);
+
+        // Build SVG <defs> with unlimited multi-color gradients for petals that have 2+ moods
+        let defsMarkup = '<defs>';
+        const petalFillMap = {};
+
+        for (let day = 1; day <= daysInMonth; day++) {
+          const dateKey = toDateKey(year, month, day);
+          const dayEntries = getEntriesForDate(dateKey);
+          const uniqueColors = [...new Set(dayEntries.map(e => getMoodById(e.mood).color))];
+          if (uniqueColors.length === 0) {
+            petalFillMap[day] = { fill: '#FFFFFF', multi: false, count: 0 };
+          } else if (uniqueColors.length === 1) {
+            petalFillMap[day] = { fill: uniqueColors[0], multi: false, count: 1 };
+          } else {
+            const gid = `petal_grad_${year}_${month}_${day}`;
+            let stops = '';
+            if (state.petalStyle === 'blend') {
+              stops = uniqueColors.map((c, idx) => {
+                const off = uniqueColors.length === 1 ? 0 : (idx / (uniqueColors.length - 1)) * 100;
+                return `<stop offset="${off.toFixed(2)}%" stop-color="${c}" />`;
+              }).join('');
+            } else {
+              const step = 100 / uniqueColors.length;
+              stops = uniqueColors.map((c, idx) => {
+                const s1 = (idx * step).toFixed(2);
+                const s2 = ((idx + 1) * step).toFixed(2);
+                return `<stop offset="${s1}%" stop-color="${c}" /><stop offset="${s2}%" stop-color="${c}" />`;
+              }).join('');
+            }
+            defsMarkup += `<linearGradient id="${gid}" x1="0%" y1="0%" x2="100%" y2="100%">${stops}</linearGradient>`;
+            petalFillMap[day] = { fill: `url(#${gid})`, multi: true, count: uniqueColors.length, colors: uniqueColors };
+          }
+        }
+        defsMarkup += '</defs>';
+
+        // Build curved green stem & leaves first (behind petals)
+        let markup = defsMarkup + `
+          <g aria-hidden="true">
+            <!-- Stem -->
+            <path d="M ${cx - 4} ${cy + 145} C ${cx - 14} ${cy + 195}, ${cx + 10} ${cy + 230}, ${cx - 6} 456 L ${cx + 6} 456 C ${cx + 22} ${cy + 230}, ${cx - 2} ${cy + 195}, ${cx + 8} ${cy + 145} Z"
+              fill="#A3E635" stroke="#292524" stroke-width="1.8" stroke-linejoin="round" />
+            <!-- Left Leaf -->
+            <path d="M ${cx - 1} 404 C ${cx - 42} 388, ${cx - 68} 398, ${cx - 72} 418 C ${cx - 46} 428, ${cx - 18} 422, ${cx - 1} 404 Z"
+              fill="#BEF264" stroke="#292524" stroke-width="1.7" stroke-linejoin="round" />
+            <path d="M ${cx - 6} 406 C ${cx - 28} 407, ${cx - 48} 411, ${cx - 62} 416"
+              fill="none" stroke="#4D7C0F" stroke-width="1.1" stroke-linecap="round" opacity="0.65" />
+            <!-- Right Leaf -->
+            <path d="M ${cx + 4} 384 C ${cx + 42} 366, ${cx + 68} 376, ${cx + 72} 396 C ${cx + 44} 406, ${cx + 18} 402, ${cx + 4} 384 Z"
+              fill="#84CC16" stroke="#292524" stroke-width="1.7" stroke-linejoin="round" />
+            <path d="M ${cx + 9} 386 C ${cx + 30} 387, ${cx + 48} 390, ${cx + 62} 394"
+              fill="none" stroke="#365314" stroke-width="1.1" stroke-linecap="round" opacity="0.55" />
+          </g>
+        `;
+
+        // Petals
+        ordered.forEach(p => {
+          const dateKey = toDateKey(year, month, p.day);
+          const dayEntries = getEntriesForDate(dateKey);
+          const dominant = getDominantMood(dayEntries);
+          const isSelected = dateKey === state.selectedDate;
+          const isToday = dateKey === TODAY_KEY;
+
+          const fillInfo = petalFillMap[p.day];
+          const fillColor = fillInfo.fill;
+          const textColor = fillInfo.multi
+            ? '#1C1917'
+            : (dominant ? (isLightColor(dominant.color) ? '#292524' : '#FFFFFF') : (isToday ? '#E11D48' : '#57534E'));
+          const textStroke = fillInfo.multi
+            ? 'rgba(255,255,255,0.9)'
+            : (dominant ? (isLightColor(dominant.color) ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.22)') : 'none');
+          const dPath = petalPathD(cx, cy, p.rInner, p.rOuter, p.halfWidth, p.angle);
+
+          const rad = (p.angle - 90) * Math.PI / 180;
+          const lx = (cx + Math.cos(rad) * p.labelR).toFixed(1);
+          const ly = (cy + Math.sin(rad) * p.labelR).toFixed(1);
+          const moodNames = [...new Set(dayEntries.map(e => getMoodById(e.mood).label))];
+
+          markup += `
+            <g>
+              <path class="flower-petal ${isSelected ? 'selected-petal' : ''}"
+                data-petal-date="${dateKey}"
+                d="${dPath}"
+                fill="${fillColor}"
+                stroke="${isSelected ? '#1C1917' : '#292524'}"
+                stroke-width="${isSelected ? 2.5 : 1.45}"
+                stroke-linejoin="round">
+                <title>Ngày ${p.day}/${month + 1}${moodNames.length ? ' • ' + moodNames.join(', ') : ' (Chưa tô)'}</title>
+              </path>
+              <text class="petal-label" x="${lx}" y="${ly}" fill="${textColor}" stroke="${textStroke}" stroke-width="${fillInfo.multi ? '3' : '0'}">${p.day}</text>
+            </g>
+          `;
+        });
+
+        // Bright sunny yellow center disc
+        markup += `
+          <g>
+            <circle cx="${cx}" cy="${cy}" r="42" fill="#FEF08A" stroke="#292524" stroke-width="2" />
+            <circle cx="${cx}" cy="${cy}" r="34" fill="#FDE047" stroke="#EAB308" stroke-width="1" stroke-dasharray="3 3" />
+            <text x="${cx}" y="${cy - 6}" text-anchor="middle" dominant-baseline="central" fill="#422006" font-size="14" font-weight="800">T${month + 1}</text>
+            <text x="${cx}" y="${cy + 11}" text-anchor="middle" dominant-baseline="central" fill="#713F12" font-size="10" font-weight="600">${year}</text>
+          </g>
+        `;
+
+        svg.innerHTML = markup;
+
+        svg.querySelectorAll('[data-petal-date]').forEach(pathEl => {
+          pathEl.addEventListener('click', () => {
+            paintSingleDayWithBrush(pathEl.dataset.petalDate);
+            renderFlowerSpread();
+          });
+        });
+      }
+
+      function renderFlowerDayNoteCard() {
+        const d = parseDateKey(state.selectedDate);
+        document.getElementById('flowerSelectedDayBadge').textContent = d.getDate();
+        document.getElementById('flowerSelectedDateTitle').textContent = `${getWeekdayVi(state.selectedDate)}, ${d.getDate()} tháng ${d.getMonth() + 1}`;
+
+        const entries = getEntriesForDate(state.selectedDate);
+        const chipsEl = document.getElementById('flowerDayMoodChips');
+        if (!entries.length) {
+          chipsEl.innerHTML = `<span class="text-xs text-stone-400">Chưa có cảm xúc cho ngày này. Chạm cánh hoa hoặc ô lịch để tô nhé!</span>`;
+        } else {
+          chipsEl.innerHTML = entries.map(e => {
+            const m = getMoodById(e.mood);
+            return `
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border"
+                style="background:${softBgFromHex(m.color, 0.16)}; border-color:${borderFromHex(m.color)}; color:${darkTextFromHex(m.color)};">
+                <span class="w-2 h-2 rounded-full" style="background:${m.color}"></span>
+                <span>${m.emoji} ${escapeHtml(m.label)}</span>
+                ${e.note ? `<span class="text-stone-600 font-normal">• ${escapeHtml(e.note)}</span>` : ''}
+                <button type="button" data-flower-del="${e.id}" class="ml-0.5 hover:text-rose-600 font-bold leading-none" title="Xóa">&times;</button>
+              </span>
+            `;
+          }).join('');
+
+          chipsEl.querySelectorAll('[data-flower-del]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              state.entries = state.entries.filter(x => x.id !== btn.dataset.flowerDel);
+              saveToStorage();
+              renderFlowerSpread();
+            });
+          });
+        }
+      }
+
+      function renderFlowerSpread() {
+        renderSpreadLegends();
+        renderSpreadCalendar();
+        renderMoodFlower();
+        renderFlowerDayNoteCard();
+      }
+
+      // ===== RENDER: VIEW 2 — GRID TRACKER =====
+      function renderTrackerGrid() {
+        const head = document.getElementById('trackerGridHead');
+        const body = document.getElementById('trackerGridBody');
+        const year = state.viewYear;
+        const month = state.viewMonth;
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const monthEntries = getEntriesForMonth(year, month);
+        document.getElementById('gridSummaryText').textContent = `${monthEntries.length} ô đã tô`;
+
+        let headCells = `<th class="sticky left-0 z-20 bg-[#FFFEFA] border-b border-r border-[#E5DED4] px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wider text-stone-500 min-w-[148px] sm:min-w-[168px]">Cảm xúc \\ Ngày</th>`;
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dateKey = toDateKey(year, month, d);
+          const isToday = dateKey === TODAY_KEY;
+          headCells += `
+            <th class="border-b border-r border-[#ECE7DF] p-0 text-center min-w-[28px] ${isToday ? 'bg-amber-50' : 'bg-[#FFFEFA]'}">
+              <button type="button" data-grid-day="${dateKey}" class="w-7 h-8 flex items-center justify-center text-[11px] font-semibold mx-auto ${isToday ? 'text-amber-900 font-extrabold' : 'text-stone-500 hover:text-stone-900'}">${d}</button>
+            </th>`;
+        }
+        headCells += `<th class="border-b border-[#ECE7DF] px-2.5 py-2 text-center text-[11px] font-bold text-stone-400 min-w-[44px]">Tổng</th>`;
+        head.innerHTML = `<tr>${headCells}</tr>`;
+
+        body.innerHTML = state.moods.map(mood => {
+          let rowCount = 0;
+          let cellsHtml = '';
+          for (let d = 1; d <= daysInMonth; d++) {
+            const dateKey = toDateKey(year, month, d);
+            const active = hasMoodOnDate(dateKey, mood.id);
+            if (active) rowCount++;
+            const isToday = dateKey === TODAY_KEY;
+            cellsHtml += `<td class="grid-cell ${active ? 'painted' : ''} ${isToday && !active ? 'today-col' : ''}" data-date="${dateKey}" data-mood="${mood.id}" style="${active ? 'background-color:' + mood.color + ';' : ''}" title="${d}/${month + 1} • ${mood.label}"></td>`;
+          }
+          return `
+            <tr>
+              <th class="sticky left-0 z-10 bg-[#FFFEFA] border-r border-b border-[#E5DED4] px-3 py-1.5 text-left font-normal">
+                <div class="flex items-center gap-2">
+                  <button type="button" data-quick-color="${mood.id}" class="w-4 h-4 rounded-md border border-black/10 shrink-0 hover:scale-110 transition" style="background:${mood.color}"></button>
+                  <span class="text-base leading-none shrink-0">${mood.emoji}</span>
+                  <span class="text-xs sm:text-sm font-semibold text-stone-800 truncate">${escapeHtml(mood.label)}</span>
+                </div>
+              </th>
+              ${cellsHtml}
+              <td class="border-b border-[#ECE7DF] px-2 text-center text-xs font-bold text-stone-500 bg-[#FAF8F4]">${rowCount || ''}</td>
+            </tr>`;
+        }).join('');
+
+        head.querySelectorAll('[data-grid-day]').forEach(btn => {
+          btn.addEventListener('click', () => { state.selectedDate = btn.dataset.gridDay; });
+        });
+        body.querySelectorAll('[data-quick-color]').forEach(btn => {
+          btn.addEventListener('click', openMoodManager);
+        });
+        body.querySelectorAll('.grid-cell').forEach(cell => {
+          cell.addEventListener('pointerdown', e => {
+            if (e.button !== 0 && e.pointerType === 'mouse') return;
+            e.preventDefault();
+            const dateKey = cell.dataset.date;
+            const rowMood = cell.dataset.mood;
+            state.selectedDate = dateKey;
+            const targetMood = (state.activeBrush && state.activeBrush !== 'eraser') ? state.activeBrush : rowMood;
+            if (state.activeBrush === 'eraser') {
+              isPainting = true; paintAction = 'remove';
+              toggleGridCell(dateKey, rowMood, 'remove');
+            } else {
+              const exists = hasMoodOnDate(dateKey, targetMood);
+              isPainting = true; paintAction = exists ? 'remove' : 'add';
+              toggleGridCell(dateKey, targetMood, paintAction);
+            }
+            renderTrackerGrid();
+          });
+          cell.addEventListener('pointerenter', () => {
+            if (!isPainting) return;
+            const targetMood = (state.activeBrush && state.activeBrush !== 'eraser') ? state.activeBrush : cell.dataset.mood;
+            toggleGridCell(cell.dataset.date, targetMood, paintAction);
+            renderTrackerGrid();
+          });
+        });
+      }
+
+      // ===== RENDER: VIEW 3 — CALENDAR & SIDEBAR =====
+      function renderLegendAndFilters() {
+        document.getElementById('moodLegend').innerHTML = state.moods.map(m => `
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${m.color}"></span>
+            <span>${m.emoji} ${escapeHtml(m.label)}</span>
+          </div>`).join('');
+
+        const select = document.getElementById('timelineMoodFilter');
+        const prev = state.timelineMoodFilter;
+        select.innerHTML = `<option value="all">Tất cả cảm xúc</option>` + state.moods.map(m => `<option value="${m.id}">${m.emoji} ${escapeHtml(m.label)}</option>`).join('');
+        select.value = state.moods.some(m => m.id === prev) ? prev : 'all';
+      }
+
+      function renderMoodSelector() {
+        const el = document.getElementById('moodSelector');
+        el.innerHTML = state.moods.map(m => {
+          const active = state.selectedMood === m.id;
+          return `
+            <button type="button" data-mood-id="${m.id}"
+              class="mood-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-2xl border text-center cursor-pointer"
+              style="background:${active ? softBgFromHex(m.color, 0.2) : '#FAF8F5'}; border-color:${active ? m.color : '#E5DED4'}; box-shadow:${active ? '0 0 0 2px ' + softBgFromHex(m.color, 0.35) : 'none'};">
+              <span class="text-xl leading-none mb-1">${m.emoji}</span>
+              <span class="text-[11px] font-semibold leading-tight truncate max-w-full" style="color:${active ? darkTextFromHex(m.color) : '#57534E'}">${escapeHtml(m.label)}</span>
+            </button>`;
+        }).join('');
+        el.querySelectorAll('[data-mood-id]').forEach(btn => {
+          btn.addEventListener('click', () => { state.selectedMood = btn.dataset.moodId; renderMoodSelector(); });
+        });
+      }
+
+      function renderTagSelector() {
+        const el = document.getElementById('tagSelector');
+        el.innerHTML = TAGS.map(tag => {
+          const active = state.selectedTags.includes(tag);
+          return `<button type="button" data-tag="${escapeHtml(tag)}" class="px-2.5 py-1 rounded-full text-xs font-medium border transition ${active ? 'bg-stone-900 text-white border-stone-900' : 'bg-[#FAF8F5] text-stone-600 border-[#E5DED4] hover:border-stone-400'}">${escapeHtml(tag)}</button>`;
+        }).join('');
+        el.querySelectorAll('[data-tag]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const tag = btn.dataset.tag;
+            state.selectedTags = state.selectedTags.includes(tag) ? state.selectedTags.filter(t => t !== tag) : [...state.selectedTags, tag];
+            renderTagSelector();
+          });
+        });
+      }
+
+      function renderCalendar() {
+        const grid = document.getElementById('calendarGrid');
+        const year = state.viewYear;
+        const month = state.viewMonth;
+        const startOffset = (new Date(year, month, 1).getDay() + 6) % 7;
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const cells = [];
+        for (let i = 0; i < startOffset; i++) cells.push(`<div class="aspect-square rounded-2xl bg-stone-50/60"></div>`);
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dateKey = toDateKey(year, month, d);
+          const dayEntries = getEntriesForDate(dateKey);
+          const dominant = getDominantMood(dayEntries);
+          const isToday = dateKey === TODAY_KEY;
+          const isSelected = dateKey === state.selectedDate;
+          const bgStyle = dominant ? softBgFromHex(dominant.color, 0.16) : '#FFFFFF';
+          const borderStyle = isSelected ? '#292524' : (dominant ? borderFromHex(dominant.color, 0.45) : '#E5DED4');
+          const dotsHtml = dayEntries.length ? `<div class="flex items-center justify-center flex-wrap gap-0.5 mt-1">${dayEntries.slice(0, 4).map(e => `<span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full inline-block" style="background:${getMoodById(e.mood).color}"></span>`).join('')}</div>` : '';
+          cells.push(`
+            <button type="button" data-date="${dateKey}" class="calendar-cell ${isSelected ? 'ring-2 ring-stone-900/15' : ''} relative aspect-square rounded-2xl border p-1 sm:p-1.5 flex flex-col items-center justify-between cursor-pointer text-left" style="background:${bgStyle}; border-color:${borderStyle};">
+              <div class="w-full flex items-center justify-between px-0.5">
+                <span class="text-[11px] sm:text-xs font-semibold leading-none ${isToday ? 'bg-stone-900 text-white px-1.5 py-0.5 rounded-full' : 'text-stone-700'}">${d}</span>
+              </div>
+              <div class="flex flex-col items-center justify-center flex-1">${dominant ? `<span class="text-base sm:text-2xl leading-none">${dominant.emoji}</span>${dotsHtml}` : `<span class="text-stone-200 text-lg leading-none">·</span>`}</div>
+            </button>`);
+        }
+        grid.innerHTML = cells.join('');
+        grid.querySelectorAll('[data-date]').forEach(btn => {
+          btn.addEventListener('click', () => { state.selectedDate = btn.dataset.date; resetForm(false); renderCalendar(); renderDayPanel(); });
+        });
+      }
+
+      function renderDayPanel() {
+        const entries = getEntriesForDate(state.selectedDate);
+        document.getElementById('selectedDateWeekday').textContent = getWeekdayVi(state.selectedDate);
+        document.getElementById('selectedDateLabel').textContent = formatDateVi(state.selectedDate);
+        document.getElementById('selectedDateBadge').textContent = `${entries.length} cảm xúc`;
+        const listEl = document.getElementById('dayEntriesList');
+        if (!entries.length) {
+          listEl.innerHTML = `<div class="text-center py-6 px-3 rounded-2xl bg-[#FAF8F5] border border-dashed border-[#E5DED4]"><p class="text-2xl mb-1.5">🌷</p><p class="text-xs text-stone-500">Chưa có cảm xúc nào được ghi trong ngày này.</p></div>`;
+          return;
+        }
+        listEl.innerHTML = entries.map(entry => {
+          const mood = getMoodById(entry.mood);
+          return `
+            <div class="rounded-2xl border p-3 transition hover:shadow-sm" style="background:${softBgFromHex(mood.color, 0.14)}; border-color:${borderFromHex(mood.color, 0.42)};">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="text-xl leading-none shrink-0">${mood.emoji}</span>
+                  <div class="min-w-0 flex items-center gap-2 flex-wrap">
+                    <span class="text-sm font-bold" style="color:${darkTextFromHex(mood.color)}">${escapeHtml(mood.label)}</span>
+                    <span class="text-[11px] font-medium text-stone-500 bg-white/75 px-1.5 py-0.5 rounded-md">${escapeHtml(entry.time || '--:--')}</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" data-edit-id="${entry.id}" class="p-1.5 rounded-lg hover:bg-white/80 text-stone-600"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                  <button type="button" data-delete-id="${entry.id}" class="p-1.5 rounded-lg hover:bg-white/80 text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>
+              ${entry.note ? `<p class="text-xs sm:text-sm text-stone-700 mt-2 leading-relaxed whitespace-pre-line">${escapeHtml(entry.note)}</p>` : ''}
+              ${entry.tags && entry.tags.length ? `<div class="flex flex-wrap gap-1 mt-2">${entry.tags.map(t => `<span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white/80 text-stone-600">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+            </div>`;
+        }).join('');
+        listEl.querySelectorAll('[data-edit-id]').forEach(btn => btn.addEventListener('click', () => startEditEntry(btn.dataset.editId)));
+        listEl.querySelectorAll('[data-delete-id]').forEach(btn => btn.addEventListener('click', () => requestDeleteEntry(btn.dataset.deleteId)));
+        lucide.createIcons();
+      }
+
+      // ===== RENDER: VIEW 4 — STATS =====
+      function renderStats() {
+        const monthEntries = getEntriesForMonth(state.viewYear, state.viewMonth);
+        const uniqueDays = new Set(monthEntries.map(e => e.date)).size;
+        document.getElementById('statTotalEntries').textContent = monthEntries.length;
+        document.getElementById('statDaysLogged').textContent = uniqueDays;
+        document.getElementById('statStreak').textContent = `${calculateStreak()} ngày`;
+        document.getElementById('statTopMood').textContent = monthEntries.length ? (() => { const d = getDominantMood(monthEntries); return `${d.emoji} ${d.label}`; })() : '—';
+
+        const pieCanvas = document.getElementById('moodPieChart');
+        const pieEmpty = document.getElementById('pieEmptyText');
+        if (pieChartInstance) { pieChartInstance.destroy(); pieChartInstance = null; }
+        if (!monthEntries.length) {
+          pieCanvas.classList.add('hidden'); pieEmpty.classList.remove('hidden');
+        } else {
+          pieCanvas.classList.remove('hidden'); pieEmpty.classList.add('hidden');
+          const filtered = state.moods.map(m => ({ mood: m, count: monthEntries.filter(e => e.mood === m.id).length })).filter(x => x.count > 0);
+          pieChartInstance = new Chart(pieCanvas.getContext('2d'), {
+            type: 'doughnut',
+            data: { labels: filtered.map(x => `${x.mood.emoji} ${x.mood.label}`), datasets: [{ data: filtered.map(x => x.count), backgroundColor: filtered.map(x => x.mood.color), borderColor: '#FFFFFF', borderWidth: 3 }] },
+            options: { responsive: true, maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, padding: 12, font: { size: 12 } } } } }
+          });
+        }
+
+        const barCanvas = document.getElementById('moodBarChart');
+        const barEmpty = document.getElementById('barEmptyText');
+        if (barChartInstance) { barChartInstance.destroy(); barChartInstance = null; }
+        if (!monthEntries.length) {
+          barCanvas.classList.add('hidden'); barEmpty.classList.remove('hidden');
+        } else {
+          barCanvas.classList.remove('hidden'); barEmpty.classList.add('hidden');
+          barChartInstance = new Chart(barCanvas.getContext('2d'), {
+            type: 'bar',
+            data: { labels: state.moods.map(m => `${m.emoji} ${m.label}`), datasets: [{ label: 'Số lần', data: state.moods.map(m => monthEntries.filter(e => e.mood === m.id).length), backgroundColor: state.moods.map(m => m.color), borderRadius: 10, borderSkipped: false, maxBarThickness: 48 }] },
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#F5F2ED' } }, x: { grid: { display: false }, ticks: { font: { size: 11 } } } }, plugins: { legend: { display: false } } }
+          });
+        }
+
+        const tagCounts = {};
+        monthEntries.forEach(e => (e.tags || []).forEach(t => { tagCounts[t] = (tagCounts[t] || 0) + 1; }));
+        const sortedTags = Object.entries(tagCounts).sort((a, b) => b[1] - a[1]);
+        const tagsEl = document.getElementById('topTagsList');
+        tagsEl.innerHTML = sortedTags.length
+          ? sortedTags.slice(0, 8).map(([tag, count]) => `
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs font-medium"><span class="text-stone-700">${escapeHtml(tag)}</span><span class="text-stone-500">${count} lần</span></div>
+                <div class="h-2.5 rounded-full bg-stone-100 overflow-hidden"><div class="h-full rounded-full bg-stone-800" style="width:${Math.max(8, Math.round((count / sortedTags[0][1]) * 100))}%"></div></div>
+              </div>`).join('')
+          : `<p class="text-sm text-stone-400">Chưa có thẻ hoạt động nào được gắn trong tháng này.</p>`;
+      }
+
+      // ===== RENDER: VIEW 5 — TIMELINE =====
+      function renderTimeline() {
+        const monthEntries = getEntriesForMonth(state.viewYear, state.viewMonth);
+        const query = state.timelineSearch.trim().toLowerCase();
+        const moodFilter = state.timelineMoodFilter;
+        const filtered = monthEntries
+          .filter(e => (moodFilter === 'all' || e.mood === moodFilter) && (!query || `${e.note || ''} ${(e.tags || []).join(' ')} ${getMoodById(e.mood).label}`.toLowerCase().includes(query)))
+          .sort((a, b) => b.date.localeCompare(a.date) || (b.time || '').localeCompare(a.time || ''));
+
+        const container = document.getElementById('timelineList');
+        if (!filtered.length) {
+          container.innerHTML = `<div class="bg-[#FFFEFA] rounded-3xl border border-[#E5DED4] p-10 text-center shadow-sm"><p class="text-3xl mb-2">📔</p><p class="text-sm font-medium text-stone-700">Không tìm thấy ghi chú cảm xúc nào</p></div>`;
+          return;
+        }
+        const grouped = {};
+        filtered.forEach(e => { (grouped[e.date] = grouped[e.date] || []).push(e); });
+        container.innerHTML = Object.entries(grouped).map(([dateKey, entries]) => `
+          <div class="bg-[#FFFEFA] rounded-3xl border border-[#E5DED4] p-4 sm:p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-stone-100">
+              <div><span class="text-xs font-semibold text-stone-400 uppercase">${getWeekdayVi(dateKey)}</span><h4 class="text-sm sm:text-base font-bold text-stone-900">${formatDateVi(dateKey)}</h4></div>
+              <button type="button" data-jump-date="${dateKey}" class="text-xs font-medium text-stone-600 bg-[#FAF8F5] border border-[#E5DED4] px-2.5 py-1 rounded-lg">Mở trên sổ tay</button>
+            </div>
+            <div class="space-y-2.5">${entries.map(e => {
+              const mood = getMoodById(e.mood);
+              return `
+                <div class="flex items-start gap-3 p-3 rounded-2xl border" style="background:${softBgFromHex(mood.color, 0.14)}; border-color:${borderFromHex(mood.color, 0.42)};">
+                  <span class="text-2xl leading-none shrink-0 mt-0.5">${mood.emoji}</span>
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="flex items-center gap-2 flex-wrap"><span class="text-sm font-bold" style="color:${darkTextFromHex(mood.color)}">${escapeHtml(mood.label)}</span><span class="text-[11px] text-stone-500 bg-white/75 px-1.5 py-0.5 rounded-md">${escapeHtml(e.time || '--:--')}</span></div>
+                      <button type="button" data-delete-id="${e.id}" class="p-1.5 rounded-lg hover:bg-white/80 text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                    ${e.note ? `<p class="text-sm text-stone-700 mt-1.5 whitespace-pre-line">${escapeHtml(e.note)}</p>` : ''}
+                  </div>
+                </div>`;
+            }).join('')}</div>
+          </div>`).join('');
+
+        container.querySelectorAll('[data-jump-date]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const d = parseDateKey(btn.dataset.jumpDate);
+            state.viewYear = d.getFullYear(); state.viewMonth = d.getMonth(); state.selectedDate = btn.dataset.jumpDate;
+            switchTab('flower');
+          });
+        });
+        container.querySelectorAll('[data-delete-id]').forEach(btn => btn.addEventListener('click', () => requestDeleteEntry(btn.dataset.deleteId)));
+        lucide.createIcons();
+      }
+
+      // ===== MOOD MANAGER =====
+      function openMoodManager() { renderMoodManagerList(); document.getElementById('moodManagerModal').classList.remove('hidden'); }
+      function closeMoodManager() { document.getElementById('moodManagerModal').classList.add('hidden'); }
+
+      function renderMoodManagerList() {
+        const list = document.getElementById('moodManagerList');
+        list.innerHTML = state.moods.map(m => `
+          <div class="flex items-center gap-2 p-2.5 rounded-2xl bg-[#FAF8F5] border border-[#E5DED4]">
+            <input type="text" maxlength="4" value="${escapeHtml(m.emoji)}" data-edit-mood-emoji="${m.id}" class="w-11 text-center rounded-xl border border-[#E5DED4] bg-white px-1 py-1.5 text-base" />
+            <input type="text" maxlength="20" value="${escapeHtml(m.label)}" data-edit-mood-label="${m.id}" class="flex-1 min-w-0 rounded-xl border border-[#E5DED4] bg-white px-3 py-1.5 text-sm font-medium text-stone-800" />
+            <input type="color" value="${m.color}" data-edit-mood-color="${m.id}" class="w-10 h-9 p-0.5 rounded-xl border border-[#E5DED4] bg-white cursor-pointer shrink-0" />
+            <button type="button" data-del-mood="${m.id}" class="p-2 rounded-xl text-stone-400 hover:text-rose-600 hover:bg-rose-50 ${state.moods.length <= 1 ? 'opacity-30 pointer-events-none' : ''}"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+          </div>`).join('');
+
+        list.querySelectorAll('[data-edit-mood-emoji]').forEach(inp => inp.addEventListener('change', () => { const m = state.moods.find(x => x.id === inp.dataset.editMoodEmoji); if (m && inp.value.trim()) { m.emoji = inp.value.trim(); saveToStorage(); renderAll(); } }));
+        list.querySelectorAll('[data-edit-mood-label]').forEach(inp => inp.addEventListener('change', () => { const m = state.moods.find(x => x.id === inp.dataset.editMoodLabel); if (m && inp.value.trim()) { m.label = inp.value.trim(); saveToStorage(); renderAll(); } }));
+        list.querySelectorAll('[data-edit-mood-color]').forEach(inp => inp.addEventListener('input', () => { const m = state.moods.find(x => x.id === inp.dataset.editMoodColor); if (m) { m.color = inp.value; saveToStorage(); renderAll(); } }));
+        list.querySelectorAll('[data-del-mood]').forEach(btn => btn.addEventListener('click', () => {
+          if (state.moods.length <= 1) return;
+          const id = btn.dataset.delMood;
+          const m = getMoodById(id);
+          openConfirm(`Xóa cảm xúc "${m.label}"?`, 'Các ngày đã tô bằng màu này cũng sẽ được gỡ khỏi lịch và hoa.', 'Xóa', () => {
+            state.moods = state.moods.filter(x => x.id !== id);
+            state.entries = state.entries.filter(e => e.mood !== id);
+            if (state.activeBrush === id) state.activeBrush = state.moods[0].id;
+            if (state.selectedMood === id) state.selectedMood = state.moods[0].id;
+            saveToStorage(); renderMoodManagerList(); renderAll();
+          });
+        }));
+        lucide.createIcons();
+      }
+
+      // ===== GENERAL RENDER & EVENTS =====
+      function renderAll() {
+        const hint = document.getElementById('sampleHintBar');
+        hint.classList.toggle('hidden', state.entries.length > 0);
+        hint.classList.toggle('flex', state.entries.length === 0);
+
+        document.getElementById('currentMonthLabel').textContent = formatMonthTitle(state.viewYear, state.viewMonth);
+        document.getElementById('markerBarWrapper').classList.toggle('hidden', state.activeTab !== 'flower' && state.activeTab !== 'grid');
+
+        renderLegendAndFilters();
+        if (state.activeTab === 'flower' || state.activeTab === 'grid') renderMarkerPalette();
+
+        if (state.activeTab === 'flower') renderFlowerSpread();
+        else if (state.activeTab === 'grid') renderTrackerGrid();
+        else if (state.activeTab === 'calendar') { renderCalendar(); renderMoodSelector(); renderTagSelector(); renderDayPanel(); }
+        else if (state.activeTab === 'stats') renderStats();
+        else if (state.activeTab === 'timeline') renderTimeline();
+      }
+
+      function switchTab(tabId) {
+        state.activeTab = tabId;
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const active = btn.dataset.tab === tabId;
+          btn.classList.toggle('bg-white', active);
+          btn.classList.toggle('text-stone-900', active);
+          btn.classList.toggle('shadow-sm', active);
+          btn.classList.toggle('text-stone-600', !active);
+        });
+        document.getElementById('viewFlower').classList.toggle('hidden', tabId !== 'flower');
+        document.getElementById('viewGrid').classList.toggle('hidden', tabId !== 'grid');
+        document.getElementById('viewCalendar').classList.toggle('hidden', tabId !== 'calendar');
+        document.getElementById('viewStats').classList.toggle('hidden', tabId !== 'stats');
+        document.getElementById('viewTimeline').classList.toggle('hidden', tabId !== 'timeline');
+        renderAll();
+      }
+
+      function resetForm(resetMood = true) {
+        state.editingEntryId = null;
+        if (resetMood && state.moods.length) state.selectedMood = state.moods[0].id;
+        state.selectedTags = [];
+        document.getElementById('entryNote').value = '';
+        document.getElementById('entryTime').value = getCurrentTimeStr();
+        document.getElementById('formModeTitle').textContent = 'Thêm cảm xúc mới';
+        document.getElementById('saveEntryBtnLabel').textContent = 'Lưu cảm xúc';
+        document.getElementById('cancelEditBtn').classList.add('hidden');
+        renderMoodSelector(); renderTagSelector();
+      }
+
+      function startEditEntry(entryId) {
+        const entry = state.entries.find(e => e.id === entryId);
+        if (!entry) return;
+        state.editingEntryId = entry.id;
+        state.selectedMood = entry.mood;
+        state.selectedTags = [...(entry.tags || [])];
+        document.getElementById('entryTime').value = entry.time || getCurrentTimeStr();
+        document.getElementById('entryNote').value = entry.note || '';
+        document.getElementById('formModeTitle').textContent = 'Đang chỉnh sửa cảm xúc';
+        document.getElementById('saveEntryBtnLabel').textContent = 'Cập nhật cảm xúc';
+        document.getElementById('cancelEditBtn').classList.remove('hidden');
+        renderMoodSelector(); renderTagSelector();
+      }
+
+      function requestDeleteEntry(entryId) {
+        const entry = state.entries.find(e => e.id === entryId);
+        if (!entry) return;
+        openConfirm('Xóa ghi chú cảm xúc?', `Bạn muốn xóa ghi chú "${getMoodById(entry.mood).label}" ngày ${formatDateVi(entry.date)}?`, 'Xóa', () => {
+          state.entries = state.entries.filter(e => e.id !== entryId);
+          if (state.editingEntryId === entryId) resetForm(true);
+          saveToStorage(); renderAll(); showToast('Đã xóa cảm xúc', 'info');
+        });
+      }
+
+      function changeMonth(delta) {
+        const d = new Date(state.viewYear, state.viewMonth + delta, 1);
+        state.viewYear = d.getFullYear(); state.viewMonth = d.getMonth();
+        renderAll();
+      }
+
+      function loadSampleData() {
+        const samples = buildSampleEntries();
+        if (state.entries.length > 0) {
+          openConfirm('Tô thêm dữ liệu mẫu?', 'Các cánh hoa mẫu sẽ được thêm vào tháng đang xem.', 'Tô mẫu', () => {
+            state.entries = [...state.entries, ...samples];
+            saveToStorage(); renderAll(); showToast(`Đã tô thêm ${samples.length} ngày mẫu`);
+          });
+        } else {
+          state.entries = samples;
+          saveToStorage(); renderAll(); showToast(`Đã tô thử ${samples.length} cánh hoa mẫu!`);
+        }
+      }
+
+      function exportJson() {
+        try {
+          const blob = new Blob([JSON.stringify({ app: 'NhatKyCamXuc', version: 3, exportedAt: new Date().toISOString(), moods: state.moods, entries: state.entries }, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a'); a.href = url; a.download = `nhat-ky-cam-xuc-${TODAY_KEY}.json`;
+          document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+          showToast('Đã xuất file sao lưu JSON');
+        } catch (err) { showToast('Không thể xuất dữ liệu', 'error'); }
+      }
+
+      function bindEvents() {
+        window.addEventListener('pointerup', () => { isPainting = false; });
+        window.addEventListener('pointercancel', () => { isPainting = false; });
+
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+        document.getElementById('prevMonthBtn').addEventListener('click', () => changeMonth(-1));
+        document.getElementById('nextMonthBtn').addEventListener('click', () => changeMonth(1));
+        document.getElementById('todayBtn').addEventListener('click', () => {
+          state.viewYear = nowRef.getFullYear(); state.viewMonth = nowRef.getMonth(); state.selectedDate = TODAY_KEY;
+          resetForm(false); renderAll();
+        });
+
+        document.getElementById('togglePetalStyleBtn').addEventListener('click', () => {
+          state.petalStyle = state.petalStyle === 'stripe' ? 'blend' : 'stripe';
+          const btn = document.getElementById('togglePetalStyleBtn');
+          btn.textContent = state.petalStyle === 'blend' ? 'Chuyển màu' : 'Kẻ sọc';
+          renderFlowerSpread();
+          showToast(state.petalStyle === 'blend' ? 'Đã đổi sang kiểu chuyển màu mượt' : 'Đã đổi sang kiểu kẻ sọc từng màu', 'info');
+        });
+
+        document.getElementById('eraserToolBtn').addEventListener('click', () => {
+          state.activeBrush = (state.activeBrush === 'eraser') ? null : 'eraser';
+          renderMarkerPalette(); if (state.activeTab === 'flower') renderSpreadLegends();
+        });
+        document.getElementById('openMoodManagerBtn').addEventListener('click', openMoodManager);
+        document.getElementById('closeMoodManagerBtn').addEventListener('click', closeMoodManager);
+        document.getElementById('moodManagerModal').addEventListener('click', e => { if (e.target.id === 'moodManagerModal') closeMoodManager(); });
+
+        document.querySelectorAll('[data-swatch]').forEach(btn => btn.addEventListener('click', () => { document.getElementById('newMoodColor').value = btn.dataset.swatch; }));
+
+        document.getElementById('addMoodForm').addEventListener('submit', e => {
+          e.preventDefault();
+          const emoji = document.getElementById('newMoodEmoji').value.trim() || '🌸';
+          const label = document.getElementById('newMoodLabel').value.trim();
+          const color = document.getElementById('newMoodColor').value || '#FB923C';
+          if (!label) { showToast('Vui lòng nhập tên cảm xúc', 'error'); return; }
+          state.moods.push({ id: generateId('m'), label, emoji, color });
+          document.getElementById('newMoodLabel').value = '';
+          saveToStorage(); renderMoodManagerList(); renderAll(); showToast(`Đã thêm "${label}"`);
+        });
+
+        // Flower quick note form
+        document.getElementById('flowerOpenDetailBtn').addEventListener('click', () => switchTab('calendar'));
+        document.getElementById('flowerQuickNoteForm').addEventListener('submit', e => {
+          e.preventDefault();
+          const note = document.getElementById('flowerNoteInput').value.trim();
+          if (!note) return;
+          const moodId = (state.activeBrush && state.activeBrush !== 'eraser') ? state.activeBrush : state.moods[0].id;
+          const existing = state.entries.find(x => x.date === state.selectedDate && x.mood === moodId && !x.note);
+          if (existing) { existing.note = note; }
+          else {
+            state.entries.push({ id: generateId(), date: state.selectedDate, time: state.selectedDate === TODAY_KEY ? getCurrentTimeStr() : '12:00', mood: moodId, tags: [], note, createdAt: Date.now() });
+          }
+          document.getElementById('flowerNoteInput').value = '';
+          saveToStorage(); renderFlowerSpread(); showToast(`Đã lưu ghi chú ngày ${formatDateVi(state.selectedDate)}`);
+        });
+
+        // Calendar detail form
+        document.getElementById('entryForm').addEventListener('submit', e => {
+          e.preventDefault();
+          const time = document.getElementById('entryTime').value || getCurrentTimeStr();
+          const note = document.getElementById('entryNote').value.trim();
+          if (state.editingEntryId) {
+            const target = state.entries.find(item => item.id === state.editingEntryId);
+            if (target) { target.mood = state.selectedMood; target.time = time; target.tags = [...state.selectedTags]; target.note = note; saveToStorage(); resetForm(true); renderAll(); showToast('Đã cập nhật cảm xúc'); }
+          } else {
+            state.entries.push({ id: generateId(), date: state.selectedDate, time, mood: state.selectedMood, tags: [...state.selectedTags], note, createdAt: Date.now() });
+            saveToStorage(); resetForm(false); renderAll(); showToast('Đã lưu cảm xúc');
+          }
+        });
+        document.getElementById('cancelEditBtn').addEventListener('click', () => resetForm(true));
+
+        document.getElementById('timelineSearch').addEventListener('input', e => { state.timelineSearch = e.target.value; renderTimeline(); });
+        document.getElementById('timelineMoodFilter').addEventListener('change', e => { state.timelineMoodFilter = e.target.value; renderTimeline(); });
+
+        const menuToggle = document.getElementById('menuToggleBtn');
+        const menuDropdown = document.getElementById('menuDropdown');
+        menuToggle.addEventListener('click', e => { e.stopPropagation(); menuDropdown.classList.toggle('hidden'); });
+        document.addEventListener('click', () => menuDropdown.classList.add('hidden'));
+        menuDropdown.addEventListener('click', e => e.stopPropagation());
+
+        document.getElementById('btnManageMoods').addEventListener('click', () => { menuDropdown.classList.add('hidden'); openMoodManager(); });
+        document.getElementById('btnLoadSample').addEventListener('click', () => { menuDropdown.classList.add('hidden'); loadSampleData(); });
+        document.getElementById('inlineLoadSampleBtn').addEventListener('click', loadSampleData);
+        document.getElementById('btnExportJson').addEventListener('click', () => { menuDropdown.classList.add('hidden'); exportJson(); });
+
+        document.getElementById('inputImportJson').addEventListener('change', e => {
+          const file = e.target.files?.[0]; if (!file) return;
+          const reader = new FileReader();
+          reader.onload = ev => {
+            try {
+              const parsed = JSON.parse(ev.target.result);
+              const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.entries) ? parsed.entries : null);
+              if (!list) throw new Error('Invalid');
+              openConfirm('Nhập dữ liệu sao lưu?', `Tìm thấy ${list.length} bản ghi. Xác nhận thay thế dữ liệu hiện tại?`, 'Nhập', () => {
+                if (Array.isArray(parsed.moods) && parsed.moods.length > 0) state.moods = parsed.moods;
+                state.entries = list.filter(x => x && x.date && x.mood);
+                saveToStorage(); renderAll(); showToast(`Đã nhập ${state.entries.length} bản ghi`);
+              });
+            } catch (err) { showToast('File JSON không hợp lệ', 'error'); }
+            finally { e.target.value = ''; menuDropdown.classList.add('hidden'); }
+          };
+          reader.readAsText(file);
+        });
+
+        document.getElementById('btnClearAll').addEventListener('click', () => {
+          menuDropdown.classList.add('hidden');
+          if (!state.entries.length) { showToast('Chưa có dữ liệu để xóa', 'info'); return; }
+          openConfirm('Xóa toàn bộ nhật ký?', 'Tất cả các cánh hoa đã tô và ghi chú sẽ bị xóa.', 'Xóa tất cả', () => {
+            state.entries = []; saveToStorage(); resetForm(true); renderAll(); showToast('Đã xóa toàn bộ', 'info');
+          });
+        });
+
+        document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirm);
+        document.getElementById('confirmOkBtn').addEventListener('click', () => { const cb = confirmCallback; closeConfirm(); if (typeof cb === 'function') cb(); });
+        document.getElementById('confirmModal').addEventListener('click', e => { if (e.target.id === 'confirmModal') closeConfirm(); });
+      }
+
+      function init() {
+        loadFromStorage();
+        document.getElementById('entryTime').value = getCurrentTimeStr();
+        bindEvents();
+        renderAll();
+        lucide.createIcons();
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
